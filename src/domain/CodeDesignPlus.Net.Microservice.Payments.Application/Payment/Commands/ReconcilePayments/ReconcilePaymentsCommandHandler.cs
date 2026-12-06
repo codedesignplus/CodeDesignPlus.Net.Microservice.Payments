@@ -23,9 +23,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// success are different things, and the job panel must show the failure.
 /// </para>
 /// </remarks>
-public class ReconcilePaymentsCommandHandler(IPaymentRepository repository, IMediator mediator, IOptions<PaymentProvidersOptions> options, ILogger<ReconcilePaymentsCommandHandler> logger) : IRequestHandler<ReconcilePaymentsCommand>
+public class ReconcilePaymentsCommandHandler(IPaymentRepository repository, IMediator mediator, IOptions<PaymentProvidersOptions> options, ILogger<ReconcilePaymentsCommandHandler> logger) : ICommandHandler<ReconcilePaymentsCommand>
 {
-    public async Task Handle(ReconcilePaymentsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(ReconcilePaymentsCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -65,5 +65,7 @@ public class ReconcilePaymentsCommandHandler(IPaymentRepository repository, IMed
         {
             throw new InvalidOperationException($"{failed} payment(s) in progress could not be reconciled.");
         }
+
+        return Unit.Value;
     }
 }

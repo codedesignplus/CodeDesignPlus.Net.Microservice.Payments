@@ -143,6 +143,6 @@ public class MerchantAccountOwnMinimumTest
     {
         var handler = new SetMerchantAccountMinimumAmountCommandHandler(repository.Object, user.Object, pubsub.Object, currencies.Object, Microsoft.Extensions.Options.Options.Create(ProviderOptions));
 
-        return handler.Handle(new SetMerchantAccountMinimumAmountCommand(minimum), CancellationToken.None);
+        return handler.Handle(new SetMerchantAccountMinimumAmountCommand(minimum), CancellationToken.None).AsTask();
     }
 }

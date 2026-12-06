@@ -3,4 +3,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.DataTran
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Queries.GetAllDisbursements;
 
-public record GetAllDisbursementsQuery(C.Criteria Criteria) : IRequest<Pagination<DisbursementDto>>;
+public record GetAllDisbursementsQuery(C.Criteria Criteria) : IQuery<Pagination<DisbursementDto>>;

@@ -172,7 +172,7 @@ public class ExpireStalePaymentsCommandHandlerTest
         var handler = new ExpireStalePaymentsCommandHandler(
             repository.Object, pubsub.Object, Mock.Of<ILogger<ExpireStalePaymentsCommandHandler>>());
 
-        return handler.Handle(new ExpireStalePaymentsCommand(OneDay, 500), CancellationToken.None);
+        return handler.Handle(new ExpireStalePaymentsCommand(OneDay, 500), CancellationToken.None).AsTask();
     }
 
     /// <summary>Un cobro de facturacion, que es el que le importa a esta fase.</summary>

@@ -12,9 +12,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.C
 /// The new keys are validated before they replace the old ones in the Vault, so wrong keys leave the working ones in
 /// place.
 /// </remarks>
-public class ReplaceMerchantAccountKeysCommandHandler(IMerchantAccountRepository repository, IMerchantAccountConnector connector, IUserContext user, IPubSub pubsub, IMerchantSecretsCache cache, IOptions<PaymentProvidersOptions> options) : IRequestHandler<ReplaceMerchantAccountKeysCommand, MerchantAccountDto>
+public class ReplaceMerchantAccountKeysCommandHandler(IMerchantAccountRepository repository, IMerchantAccountConnector connector, IUserContext user, IPubSub pubsub, IMerchantSecretsCache cache, IOptions<PaymentProvidersOptions> options) : ICommandHandler<ReplaceMerchantAccountKeysCommand, MerchantAccountDto>
 {
-    public async Task<MerchantAccountDto> Handle(ReplaceMerchantAccountKeysCommand request, CancellationToken cancellationToken)
+    public async ValueTask<MerchantAccountDto> Handle(ReplaceMerchantAccountKeysCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
         ApplicationGuard.GuidIsEmpty(user.Tenant, Errors.TenantIsRequired);

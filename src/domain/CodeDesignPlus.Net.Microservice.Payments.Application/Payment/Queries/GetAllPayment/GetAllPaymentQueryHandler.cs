@@ -2,9 +2,9 @@ using CodeDesignPlus.Net.Core.Abstractions.Models.Pager;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetAllPayment;
 
-public class GetAllPaymentQueryHandler(IPaymentRepository repository, IMapper mapper, IUserContext user) : IRequestHandler<GetAllPaymentQuery, Pagination<PaymentDto>>
+public class GetAllPaymentQueryHandler(IPaymentRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetAllPaymentQuery, Pagination<PaymentDto>>
 {
-    public async Task<Pagination<PaymentDto>> Handle(GetAllPaymentQuery request, CancellationToken cancellationToken)
+    public async ValueTask<Pagination<PaymentDto>> Handle(GetAllPaymentQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

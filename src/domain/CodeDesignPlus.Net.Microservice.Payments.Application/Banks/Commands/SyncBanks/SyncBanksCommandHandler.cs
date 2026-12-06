@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Banks.Commands.SyncBanks;
 
-public class SyncBanksCommandHandler(IBankRepository repository) : IRequestHandler<SyncBanksCommand>
+public class SyncBanksCommandHandler(IBankRepository repository) : ICommandHandler<SyncBanksCommand>
 {
-    public async Task Handle(SyncBanksCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(SyncBanksCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -25,5 +25,7 @@ public class SyncBanksCommandHandler(IBankRepository repository) : IRequestHandl
                 await repository.CreateAsync(newBank, cancellationToken);
             }
         }
+
+        return Unit.Value;
     }
 }

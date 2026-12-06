@@ -6,16 +6,16 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.C
 /// Connects the collection account of the tenant in session with the keys of its own merchant.
 /// </summary>
 /// <remarks>
-/// The keys are validated against the provider before anything is stored, and their secrets go only to the Vault.
+/// The keys are checked with the provider before anything is stored, and the secrets are kept in a secrets vault.
 /// </remarks>
-/// <param name="PublicKey">The merchant's public key.</param>
-/// <param name="PrivateKey">The merchant's private key.</param>
-/// <param name="EventsSecret">The secret the provider signs its events with.</param>
-/// <param name="IntegritySecret">The secret that signs the hosted page.</param>
-/// <param name="PayoutsPrincipalId">User principal of the payouts API; empty when payouts are not connected.</param>
-/// <param name="PayoutsApiKey">Key of the payouts API; empty when payouts are not connected.</param>
-/// <param name="PayoutsSourceAccountId">Provider account the payouts are paid from; empty when payouts are not connected.</param>
-public record ConnectMerchantAccountCommand(string PublicKey, string PrivateKey, string EventsSecret, string IntegritySecret, string? PayoutsPrincipalId, string? PayoutsApiKey, string? PayoutsSourceAccountId) : IRequest<MerchantAccountDto>
+/// <param name="PublicKey">The public key of the merchant, from the provider's panel (up to 256 characters).</param>
+/// <param name="PrivateKey">The private key of the merchant (up to 256 characters). It is never returned.</param>
+/// <param name="EventsSecret">The secret the provider signs its events with (up to 256 characters). It is never returned.</param>
+/// <param name="IntegritySecret">The secret that signs the payment page of the provider (up to 256 characters). It is never returned.</param>
+/// <param name="PayoutsPrincipalId">The user principal of the payouts API. Leave it out when payouts are not used.</param>
+/// <param name="PayoutsApiKey">The key of the payouts API. Leave it out when payouts are not used; it is never returned.</param>
+/// <param name="PayoutsSourceAccountId">The account at the provider the payouts are paid from. Leave it out when payouts are not used.</param>
+public record ConnectMerchantAccountCommand(string PublicKey, string PrivateKey, string EventsSecret, string IntegritySecret, string? PayoutsPrincipalId, string? PayoutsApiKey, string? PayoutsSourceAccountId) : ICommand<MerchantAccountDto>
 {
     /// <summary>
     /// The keys, as the connector reads them.

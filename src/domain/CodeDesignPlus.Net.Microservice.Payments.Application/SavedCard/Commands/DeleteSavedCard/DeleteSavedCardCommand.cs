@@ -1,6 +1,6 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Commands.DeleteSavedCard;
 
-public record DeleteSavedCardCommand(Guid Id) : IRequest;
+public record DeleteSavedCardCommand(Guid Id) : ICommand;
 
 public class Validator : AbstractValidator<DeleteSavedCardCommand>
 {

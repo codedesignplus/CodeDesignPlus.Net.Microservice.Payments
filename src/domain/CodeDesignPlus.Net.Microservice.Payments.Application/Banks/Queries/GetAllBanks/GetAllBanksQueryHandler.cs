@@ -2,11 +2,11 @@ using Microsoft.Extensions.Hosting;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Banks.Queries.GetAllBanks;
 
-public class GetAllBanksQueryHandler(IBankRepository repository, IMapper mapper, ICacheManager cacheManager) : IRequestHandler<GetAllBanksQuery, List<BanksDto>>
+public class GetAllBanksQueryHandler(IBankRepository repository, IMapper mapper, ICacheManager cacheManager) : IQueryHandler<GetAllBanksQuery, List<BanksDto>>
 {
     private const string CACHE_KEY = "BanksList";
 
-    public async Task<List<BanksDto>> Handle(GetAllBanksQuery request, CancellationToken cancellationToken)
+    public async ValueTask<List<BanksDto>> Handle(GetAllBanksQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

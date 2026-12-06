@@ -169,7 +169,7 @@ public class MerchantAccountHealthTest
 
         var handler = new ValidateMerchantAccountCommandHandler(repository.Object, cipher.Object, cache.Object, providers.Object, user.Object, pubsub.Object, Options());
 
-        return handler.Handle(new ValidateMerchantAccountCommand(), CancellationToken.None);
+        return handler.Handle(new ValidateMerchantAccountCommand(), CancellationToken.None).AsTask();
     }
 
     private static IOptions<PaymentProvidersOptions> Options() => Microsoft.Extensions.Options.Options.Create(new PaymentProvidersOptions

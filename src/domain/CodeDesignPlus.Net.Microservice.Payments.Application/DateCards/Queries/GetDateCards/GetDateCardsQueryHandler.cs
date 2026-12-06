@@ -2,9 +2,9 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.DateCards.DataTransfe
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.DateCards.Queries.GetDateCards;
 
-public class GetDateCardsQueryHandler() : IRequestHandler<GetDateCardsQuery, List<DateCardsDto>>
+public class GetDateCardsQueryHandler() : IQueryHandler<GetDateCardsQuery, List<DateCardsDto>>
 {
-    public Task< List<DateCardsDto>> Handle(GetDateCardsQuery request, CancellationToken cancellationToken)
+    public ValueTask<List<DateCardsDto>> Handle(GetDateCardsQuery request, CancellationToken cancellationToken)
     {
         var now = SystemClock.Instance.GetCurrentInstant().InUtc().ToDateTimeUtc();
         var expirations = GetNextTenYears(now.Month, now.Year);
@@ -16,7 +16,7 @@ public class GetDateCardsQueryHandler() : IRequestHandler<GetDateCardsQuery, Lis
             Year = e.Year
         }).ToList();
 
-        return Task.FromResult(dateCards);
+        return ValueTask.FromResult(dateCards);
     }
 
     public static List<(string Month, string Year)> GetNextTenYears(int currentMonth, int currentYear)

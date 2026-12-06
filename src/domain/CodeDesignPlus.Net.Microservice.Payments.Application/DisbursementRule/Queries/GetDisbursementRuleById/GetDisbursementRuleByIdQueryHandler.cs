@@ -2,9 +2,9 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Data
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Queries.GetDisbursementRuleById;
 
-public class GetDisbursementRuleByIdQueryHandler(IDisbursementRuleRepository repository, IMapper mapper, IUserContext user) : IRequestHandler<GetDisbursementRuleByIdQuery, DisbursementRuleDto>
+public class GetDisbursementRuleByIdQueryHandler(IDisbursementRuleRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetDisbursementRuleByIdQuery, DisbursementRuleDto>
 {
-    public async Task<DisbursementRuleDto> Handle(GetDisbursementRuleByIdQuery request, CancellationToken cancellationToken)
+    public async ValueTask<DisbursementRuleDto> Handle(GetDisbursementRuleByIdQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

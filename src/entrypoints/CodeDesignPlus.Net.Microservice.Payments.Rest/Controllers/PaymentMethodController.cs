@@ -1,33 +1,38 @@
+using System.ComponentModel;
+using CodeDesignPlus.Net.Microservice.Payments.Application.PaymentMethod.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 
 /// <summary>
-/// Controller for managing payment methods.
+/// Payment methods: the ways a payer can pay through a payment provider (card, bank transfer, digital wallet).
 /// </summary>
-/// <param name="mediator">The mediator for handling requests.</param>
+/// <remarks>
+/// Reading the list needs no token.
+/// </remarks>
+/// <param name="mediator">Mediator instance for sending queries.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Medios de pago")]
 public class PaymentMethodController(IMediator mediator) : ControllerBase
 {
     /// <summary>
-    /// Retrieves payment methods by provider.
+    /// Lists the payment methods of a provider
     /// </summary>
-    /// <param name="provider">The payment provider to filter the payment methods.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <param name="methods">Optional list of payment methods to filter by.</param>
-    /// <response code="200">Returns a list of payment methods for the specified provider.</response>
-    /// <response code="400">If the request is invalid.</response>
-    /// <response code="401">If the user is not authorized.</response>
-    /// <response code="403">If the user is forbidden from accessing this resource.</response>
+    /// <remarks>
+    /// Returns the active methods of the provider whose type is one of <c>methods</c>. Repeat <c>methods</c> in the
+    /// query string for each type, for example <c>methods=1&amp;methods=4</c> for credit cards and bank transfers;
+    /// without it, the list comes back empty.
+    /// </remarks>
+    /// <param name="provider">The code of the payment provider, for example <c>Wompi</c>.</param>
+    /// <param name="methods">The types of payment method to return. At least one.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The payment methods of the provider.</returns>
     [HttpGet("{provider}")]
+    [Description("Consultar los medios de pago de un proveedor")]
     [AllowAnonymous]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<TypePaymentMethod>))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(string))]
-    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(string))]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
+    [ProducesResponseType<List<PaymentMethodDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPaymentMethodByProvider(string provider, [FromQuery] List<TypePaymentMethod> methods, CancellationToken cancellationToken)
     {
         var data = await mediator.Send(new GetPaymentMethodsByProviderQuery(provider, methods), cancellationToken);

@@ -9,9 +9,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.G
 /// not reveal that it exists; a platform payment (a license) is read by the administrator who started it
 /// (<see cref="PaymentAggregate.IsVisibleTo"/>).
 /// </remarks>
-public class GetPaymentOutcomeQueryHandler(IPaymentRepository repository, IUserContext user) : IRequestHandler<GetPaymentOutcomeQuery, PaymentOutcomeDto>
+public class GetPaymentOutcomeQueryHandler(IPaymentRepository repository, IUserContext user) : IQueryHandler<GetPaymentOutcomeQuery, PaymentOutcomeDto>
 {
-    public async Task<PaymentOutcomeDto> Handle(GetPaymentOutcomeQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaymentOutcomeDto> Handle(GetPaymentOutcomeQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

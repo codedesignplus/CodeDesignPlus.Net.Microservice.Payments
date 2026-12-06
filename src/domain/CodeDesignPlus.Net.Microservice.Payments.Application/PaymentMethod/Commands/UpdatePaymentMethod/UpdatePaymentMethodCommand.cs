@@ -3,7 +3,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.PaymentMethod.Commands.UpdatePaymentMethod;
 
 [DtoGenerator]
-public record UpdatePaymentMethodCommand(Guid Id, string Provider, string Name, string Code, TypePaymentMethod Type, string? Comments, bool IsActive) : IRequest;
+public record UpdatePaymentMethodCommand(Guid Id, string Provider, string Name, string Code, TypePaymentMethod Type, string? Comments, bool IsActive) : ICommand;
 
 public class Validator : AbstractValidator<UpdatePaymentMethodCommand>
 {

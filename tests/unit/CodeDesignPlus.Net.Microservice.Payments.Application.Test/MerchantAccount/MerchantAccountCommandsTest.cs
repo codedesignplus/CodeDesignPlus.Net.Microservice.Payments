@@ -80,7 +80,7 @@ public class MerchantAccountCommandsTest
         stored = TestData.ActiveAccount();
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => ConnectHandler().Handle(ConnectCommand(), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await ConnectHandler().Handle(ConnectCommand(), CancellationToken.None));
 
         // Assert
         Assert.Equal(DomainErrors.MerchantAccountIsAlreadyConnected.GetCode(), exception.Code);

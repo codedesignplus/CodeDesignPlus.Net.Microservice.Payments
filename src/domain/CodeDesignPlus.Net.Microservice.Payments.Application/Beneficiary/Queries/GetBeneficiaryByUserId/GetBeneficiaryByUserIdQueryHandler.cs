@@ -2,9 +2,9 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.DataTrans
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetBeneficiaryByUserId;
 
-public class GetBeneficiaryByUserIdQueryHandler(IBeneficiaryRepository repository, IMapper mapper, IUserContext user) : IRequestHandler<GetBeneficiaryByUserIdQuery, BeneficiaryDto>
+public class GetBeneficiaryByUserIdQueryHandler(IBeneficiaryRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetBeneficiaryByUserIdQuery, BeneficiaryDto>
 {
-    public async Task<BeneficiaryDto> Handle(GetBeneficiaryByUserIdQuery request, CancellationToken cancellationToken)
+    public async ValueTask<BeneficiaryDto> Handle(GetBeneficiaryByUserIdQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

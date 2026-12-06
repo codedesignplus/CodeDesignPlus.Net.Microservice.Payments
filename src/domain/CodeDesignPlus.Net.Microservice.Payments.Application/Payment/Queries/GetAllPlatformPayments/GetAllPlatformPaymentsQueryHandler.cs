@@ -9,7 +9,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.G
 /// Only the platform's payments: the condition goes in the filter (<see cref="PlatformScopedCriteria"/>), so a tenant's
 /// payment never reaches this screen whatever the client filters. Who may call it is decided by the RBAC, not here.
 /// </remarks>
-public class GetAllPlatformPaymentsQueryHandler(IPaymentRepository repository, IMapper mapper) : IRequestHandler<GetAllPlatformPaymentsQuery, Pagination<PlatformPaymentDto>>
+public class GetAllPlatformPaymentsQueryHandler(IPaymentRepository repository, IMapper mapper) : IQueryHandler<GetAllPlatformPaymentsQuery, Pagination<PlatformPaymentDto>>
 {
     /// <summary>
     /// Reads the page of platform payments.
@@ -17,7 +17,7 @@ public class GetAllPlatformPaymentsQueryHandler(IPaymentRepository repository, I
     /// <param name="request">The query with the screen's criteria.</param>
     /// <param name="cancellationToken">Token to monitor for cancellation requests.</param>
     /// <returns>The page of platform payments.</returns>
-    public async Task<Pagination<PlatformPaymentDto>> Handle(GetAllPlatformPaymentsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<Pagination<PlatformPaymentDto>> Handle(GetAllPlatformPaymentsQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

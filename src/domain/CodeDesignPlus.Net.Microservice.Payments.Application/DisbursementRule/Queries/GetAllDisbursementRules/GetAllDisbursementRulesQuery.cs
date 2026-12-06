@@ -3,4 +3,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Data
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Queries.GetAllDisbursementRules;
 
-public record GetAllDisbursementRulesQuery(C.Criteria Criteria) : IRequest<Pagination<DisbursementRuleDto>>;
+public record GetAllDisbursementRulesQuery(C.Criteria Criteria) : IQuery<Pagination<DisbursementRuleDto>>;

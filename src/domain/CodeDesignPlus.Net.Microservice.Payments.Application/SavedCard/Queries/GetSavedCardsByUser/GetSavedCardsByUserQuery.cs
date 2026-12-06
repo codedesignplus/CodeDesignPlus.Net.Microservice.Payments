@@ -2,4 +2,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.DataTransfe
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Queries.GetSavedCardsByUser;
 
-public record GetSavedCardsByUserQuery() : IRequest<List<SavedCardDto>>;
+public record GetSavedCardsByUserQuery() : IQuery<List<SavedCardDto>>;

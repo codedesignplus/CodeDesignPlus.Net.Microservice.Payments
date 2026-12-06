@@ -77,7 +77,7 @@ public class InitiatePaymentCommandHandlerTest
     public async Task Handle_ProviderOtherThanTheAccountOne_ThrowsAndCreatesNothing()
     {
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler().Handle(Command(provider: "MercadoPago"), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler().Handle(Command(provider: "MercadoPago"), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.PaymentProviderDoesNotMatchAccount.GetCode(), exception.Code);
@@ -91,7 +91,7 @@ public class InitiatePaymentCommandHandlerTest
         resolver.Setup(x => x.ForNewPaymentAsync(TestData.Tenant, false, It.IsAny<CancellationToken>())).ThrowsAsync(new CodeDesignPlusException(Layer.Application, AppErrors.MerchantAccountIsNotActive.GetCode(), AppErrors.MerchantAccountIsNotActive.GetMessage()));
 
         // Act
-        await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler().Handle(Command(), CancellationToken.None));
+        await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler().Handle(Command(), CancellationToken.None));
 
         // Assert
         repository.Verify(x => x.CreateAsync(It.IsAny<PaymentAggregate>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -143,7 +143,7 @@ public class InitiatePaymentCommandHandlerTest
     public async Task Handle_BelowTheProviderMinimum_ThrowsItsErrorAndCreatesNothing()
     {
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler(wompiMinimumCop: 150_000L).Handle(Command(), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler(wompiMinimumCop: 150_000L).Handle(Command(), CancellationToken.None));
 
         // Assert
         Assert.Equal((AppErrors.PaymentBelowProviderMinimum.GetCode(), 0), (exception.Code, repository.Invocations.Count(x => x.Method.Name == nameof(IPaymentRepository.CreateAsync)) + collect.Invocations.Count(x => x.Method.Name == nameof(ICollectProvider.CreateCheckoutAsync))));
@@ -169,7 +169,7 @@ public class InitiatePaymentCommandHandlerTest
         resolver.Setup(x => x.ForNewPaymentAsync(TestData.Tenant, false, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Credentials() with { MinimumAmount = CodeDesignPlus.Net.ValueObjects.Financial.Money.FromLong(200_000L, "COP") });
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler(wompiMinimumCop: 100_000L).Handle(Command(), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler(wompiMinimumCop: 100_000L).Handle(Command(), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.PaymentBelowProviderMinimum.GetCode(), exception.Code);

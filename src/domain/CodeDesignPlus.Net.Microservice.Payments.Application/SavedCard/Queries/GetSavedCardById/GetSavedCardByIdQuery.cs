@@ -2,4 +2,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.DataTransfe
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Queries.GetSavedCardById;
 
-public record GetSavedCardByIdQuery(Guid Id) : IRequest<SavedCardDto>;
+public record GetSavedCardByIdQuery(Guid Id) : IQuery<SavedCardDto>;

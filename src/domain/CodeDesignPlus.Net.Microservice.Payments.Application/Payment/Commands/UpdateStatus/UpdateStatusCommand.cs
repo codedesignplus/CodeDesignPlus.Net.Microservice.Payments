@@ -30,7 +30,7 @@ public record UpdateStatusCommand(
     string? ProviderMessage = null,
     Instant? RetryableUntil = null,
     string? CardType = null
-) : IRequest;
+) : ICommand;
 
 public class Validator : AbstractValidator<UpdateStatusCommand>
 {

@@ -15,9 +15,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// when it was created, and the platform's account is configured. A caller that names a provider only confirms it.
 /// </remarks>
 public class InitiatePaymentCommandHandler(IPaymentRepository repository, IUserContext user, IPubSub pubsub, IMerchantCredentialsResolver credentialsResolver, IPaymentProviderFactory providers, IOptions<PaymentProvidersOptions> options)
-    : IRequestHandler<InitiatePaymentCommand, InitiatePaymentResponseDto>
+    : ICommandHandler<InitiatePaymentCommand, InitiatePaymentResponseDto>
 {
-    public async Task<InitiatePaymentResponseDto> Handle(InitiatePaymentCommand request, CancellationToken cancellationToken)
+    public async ValueTask<InitiatePaymentResponseDto> Handle(InitiatePaymentCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

@@ -5,14 +5,14 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.C
 /// <summary>
 /// Disconnects the collection account of the tenant in session and deletes its keys.
 /// </summary>
-public record DisconnectMerchantAccountCommand : IRequest;
+public record DisconnectMerchantAccountCommand : ICommand;
 
 /// <summary>
 /// Disconnecting forgets the ciphertext of the keys: without it the Vault has nothing to decrypt.
 /// </summary>
-public class DisconnectMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantSecretsCache cache, IUserContext user, IPubSub pubsub) : IRequestHandler<DisconnectMerchantAccountCommand>
+public class DisconnectMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantSecretsCache cache, IUserContext user, IPubSub pubsub) : ICommandHandler<DisconnectMerchantAccountCommand>
 {
-    public async Task Handle(DisconnectMerchantAccountCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DisconnectMerchantAccountCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
         ApplicationGuard.GuidIsEmpty(user.Tenant, Errors.TenantIsRequired);
@@ -45,5 +45,7 @@ public class DisconnectMerchantAccountCommandHandler(IMerchantAccountRepository 
         {
             await pubsub.PublishAsync(saved.GetAndClearEvents(), cancellationToken);
         }
+
+        return Unit.Value;
     }
 }

@@ -5,11 +5,11 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.G
 /// next cannot be the one it had when it was first cached.
 /// </summary>
 /// <param name="Id">Id of the payment.</param>
-public record GetPaymentStatusQuery(Guid Id) : IRequest<PaymentStatusDto>;
+public record GetPaymentStatusQuery(Guid Id) : IQuery<PaymentStatusDto>;
 
-public class GetPaymentStatusQueryHandler(IPaymentRepository repository, IUserContext user) : IRequestHandler<GetPaymentStatusQuery, PaymentStatusDto>
+public class GetPaymentStatusQueryHandler(IPaymentRepository repository, IUserContext user) : IQueryHandler<GetPaymentStatusQuery, PaymentStatusDto>
 {
-    public async Task<PaymentStatusDto> Handle(GetPaymentStatusQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaymentStatusDto> Handle(GetPaymentStatusQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

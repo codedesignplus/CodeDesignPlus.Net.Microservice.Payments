@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Commands.DeleteSavedCard;
 
-public class DeleteSavedCardCommandHandler(ISavedCardRepository repository, IUserContext user, IPubSub pubSub) : IRequestHandler<DeleteSavedCardCommand>
+public class DeleteSavedCardCommandHandler(ISavedCardRepository repository, IUserContext user, IPubSub pubSub) : ICommandHandler<DeleteSavedCardCommand>
 {
-    public async Task Handle(DeleteSavedCardCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteSavedCardCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -19,5 +19,7 @@ public class DeleteSavedCardCommandHandler(ISavedCardRepository repository, IUse
         await repository.DeleteAsync<SavedCardAggregate>(aggregate.Id, cancellationToken);
 
         await pubSub.PublishAsync(aggregate.GetAndClearEvents(), cancellationToken);
+
+        return Unit.Value;
     }
 }

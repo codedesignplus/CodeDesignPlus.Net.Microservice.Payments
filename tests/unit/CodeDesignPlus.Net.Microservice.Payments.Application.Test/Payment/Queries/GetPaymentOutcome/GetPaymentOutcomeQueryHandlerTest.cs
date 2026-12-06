@@ -60,7 +60,7 @@ public class GetPaymentOutcomeQueryHandlerTest
         Stored(Declined(Tenant));
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler().Handle(new GetPaymentOutcomeQuery(PaymentId), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler().Handle(new GetPaymentOutcomeQuery(PaymentId), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.PaymentNotFound.GetCode(), exception.Code);
@@ -73,7 +73,7 @@ public class GetPaymentOutcomeQueryHandlerTest
         Session(Tenant, Creator);
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler().Handle(new GetPaymentOutcomeQuery(PaymentId), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler().Handle(new GetPaymentOutcomeQuery(PaymentId), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.PaymentNotFound.GetCode(), exception.Code);

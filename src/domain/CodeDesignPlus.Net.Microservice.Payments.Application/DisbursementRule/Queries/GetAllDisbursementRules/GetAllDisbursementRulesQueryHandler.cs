@@ -3,9 +3,9 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Data
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Queries.GetAllDisbursementRules;
 
-public class GetAllDisbursementRulesQueryHandler(IDisbursementRuleRepository repository, IMapper mapper, IUserContext user) : IRequestHandler<GetAllDisbursementRulesQuery, Pagination<DisbursementRuleDto>>
+public class GetAllDisbursementRulesQueryHandler(IDisbursementRuleRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetAllDisbursementRulesQuery, Pagination<DisbursementRuleDto>>
 {
-    public async Task<Pagination<DisbursementRuleDto>> Handle(GetAllDisbursementRulesQuery request, CancellationToken cancellationToken)
+    public async ValueTask<Pagination<DisbursementRuleDto>> Handle(GetAllDisbursementRulesQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

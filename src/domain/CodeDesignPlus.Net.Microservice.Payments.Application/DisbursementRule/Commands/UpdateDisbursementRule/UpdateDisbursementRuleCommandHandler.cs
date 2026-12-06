@@ -3,9 +3,9 @@ using CodeDesignPlus.Net.ValueObjects.Financial;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Commands.UpdateDisbursementRule;
 
-public class UpdateDisbursementRuleCommandHandler(IDisbursementRuleRepository repository, IUserContext user, ICurrencyGrpc currencyGrpc) : IRequestHandler<UpdateDisbursementRuleCommand>
+public class UpdateDisbursementRuleCommandHandler(IDisbursementRuleRepository repository, IUserContext user, ICurrencyGrpc currencyGrpc) : ICommandHandler<UpdateDisbursementRuleCommand>
 {
-    public async Task Handle(UpdateDisbursementRuleCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateDisbursementRuleCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -30,5 +30,7 @@ public class UpdateDisbursementRuleCommandHandler(IDisbursementRuleRepository re
         );
 
         await repository.UpdateAsync(aggregate, cancellationToken);
+
+        return Unit.Value;
     }
 }

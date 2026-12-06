@@ -23,9 +23,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 public class ExpireStalePaymentsCommandHandler(
     IPaymentRepository repository,
     IPubSub pubsub,
-    ILogger<ExpireStalePaymentsCommandHandler> logger) : IRequestHandler<ExpireStalePaymentsCommand>
+    ILogger<ExpireStalePaymentsCommandHandler> logger) : ICommandHandler<ExpireStalePaymentsCommand>
 {
-    public async Task Handle(ExpireStalePaymentsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(ExpireStalePaymentsCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -37,7 +37,7 @@ public class ExpireStalePaymentsCommandHandler(
         {
             logger.LogInformation("No hay cobros en curso anteriores a {Cutoff}.", cutoff);
 
-            return;
+            return Unit.Value;
         }
 
         var expired = 0;
@@ -99,5 +99,7 @@ public class ExpireStalePaymentsCommandHandler(
 
         if (failed > 0)
             throw new InvalidOperationException($"No se pudieron cerrar {failed} cobro(s) en curso.");
+
+        return Unit.Value;
     }
 }

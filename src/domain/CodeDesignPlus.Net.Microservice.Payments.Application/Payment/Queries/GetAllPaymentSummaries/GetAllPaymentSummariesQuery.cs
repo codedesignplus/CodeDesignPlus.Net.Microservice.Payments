@@ -11,4 +11,4 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.G
 /// documento del comprador, y por eso no sale de la capa de aplicacion.
 /// </remarks>
 /// <param name="Criteria">Filtros, orden y pagina que llegan del cliente.</param>
-public record GetAllPaymentSummariesQuery(C.Criteria Criteria) : IRequest<Pagination<PaymentSummaryDto>>;
+public record GetAllPaymentSummariesQuery(C.Criteria Criteria) : IQuery<Pagination<PaymentSummaryDto>>;

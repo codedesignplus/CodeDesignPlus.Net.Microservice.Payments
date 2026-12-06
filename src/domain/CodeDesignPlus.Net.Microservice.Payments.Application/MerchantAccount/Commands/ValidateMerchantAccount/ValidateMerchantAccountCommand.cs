@@ -9,7 +9,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.C
 /// <summary>
 /// Checks the stored keys of the collection account of the tenant in session against the provider again.
 /// </summary>
-public record ValidateMerchantAccountCommand : IRequest<MerchantAccountDto>;
+public record ValidateMerchantAccountCommand : ICommand<MerchantAccountDto>;
 
 /// <summary>
 /// Leaves the account <see cref="MerchantAccountStatus.Active"/> when the stored keys work and
@@ -20,9 +20,9 @@ public record ValidateMerchantAccountCommand : IRequest<MerchantAccountDto>;
 /// really stored. A provider or a Vault that does not answer leaves the account as it was and the error asks to retry:
 /// not answering is not rejecting.
 /// </remarks>
-public class ValidateMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPaymentProviderFactory providers, IUserContext user, IPubSub pubsub, IOptions<PaymentProvidersOptions> options) : IRequestHandler<ValidateMerchantAccountCommand, MerchantAccountDto>
+public class ValidateMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPaymentProviderFactory providers, IUserContext user, IPubSub pubsub, IOptions<PaymentProvidersOptions> options) : ICommandHandler<ValidateMerchantAccountCommand, MerchantAccountDto>
 {
-    public async Task<MerchantAccountDto> Handle(ValidateMerchantAccountCommand request, CancellationToken cancellationToken)
+    public async ValueTask<MerchantAccountDto> Handle(ValidateMerchantAccountCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
         ApplicationGuard.GuidIsEmpty(user.Tenant, Errors.TenantIsRequired);

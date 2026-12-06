@@ -120,7 +120,7 @@ public class PlatformPaymentsQueryTest
         repository.Setup(x => x.FindAsync<PaymentAggregate>(payment.Id, It.IsAny<CancellationToken>())).ReturnsAsync(payment);
 
         // Act
-        var error = await Assert.ThrowsAsync<CodeDesignPlusException>(() => ByIdHandler().Handle(new GetPlatformPaymentByIdQuery(payment.Id), CancellationToken.None));
+        var error = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await ByIdHandler().Handle(new GetPlatformPaymentByIdQuery(payment.Id), CancellationToken.None));
 
         // Assert
         Assert.Equal(Errors.PaymentNotFound.Code, error.Code);

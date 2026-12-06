@@ -6,7 +6,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.Upda
 using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.ValueObjects.Financial;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using AppErrors = CodeDesignPlus.Net.Microservice.Payments.Application.Errors;
@@ -252,6 +252,6 @@ public class ProcessProviderEventCommandHandlerTest
     {
         var handler = new ProcessProviderEventCommandHandler(repository.Object, providers.Object, resolver.Object, health.Object, mediator.Object, pubsub.Object, Mock.Of<ILogger<ProcessProviderEventCommandHandler>>());
 
-        return handler.Handle(new ProcessProviderEventCommand("wompi", Body), CancellationToken.None);
+        return handler.Handle(new ProcessProviderEventCommand("wompi", Body), CancellationToken.None).AsTask();
     }
 }

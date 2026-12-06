@@ -19,7 +19,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.R
 /// <param name="Amount">Amount to pay.</param>
 /// <param name="Description">What is being paid.</param>
 /// <param name="RequestedBy">User who asked for the payout.</param>
-public record RequestPayoutCommand(Guid Id, Guid Tenant, string Module, Guid ReferenceId, PayoutPurpose Purpose, Guid BeneficiaryId, Money Amount, string Description, Guid RequestedBy) : IRequest<PayoutDto>;
+public record RequestPayoutCommand(Guid Id, Guid Tenant, string Module, Guid ReferenceId, PayoutPurpose Purpose, Guid BeneficiaryId, Money Amount, string Description, Guid RequestedBy) : ICommand<PayoutDto>;
 
 public class RequestPayoutCommandValidator : AbstractValidator<RequestPayoutCommand>
 {

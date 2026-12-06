@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetPaymentById;
 
-public class GetPaymentByIdQueryHandler(IPaymentRepository repository, IMapper mapper, IUserContext user, ICacheManager cacheManager) : IRequestHandler<GetPaymentByIdQuery, PaymentDto>
+public class GetPaymentByIdQueryHandler(IPaymentRepository repository, IMapper mapper, IUserContext user, ICacheManager cacheManager) : IQueryHandler<GetPaymentByIdQuery, PaymentDto>
 {
-    public async Task<PaymentDto> Handle(GetPaymentByIdQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PaymentDto> Handle(GetPaymentByIdQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

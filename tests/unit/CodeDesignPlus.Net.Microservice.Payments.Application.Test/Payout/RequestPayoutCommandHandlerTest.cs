@@ -45,7 +45,7 @@ public class RequestPayoutCommandHandlerTest
         accounts.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.ActiveAccount());
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler().Handle(Command(), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler().Handle(Command(), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.PayoutsAreNotEnabled.GetCode(), exception.Code);
@@ -76,7 +76,7 @@ public class RequestPayoutCommandHandlerTest
         repository.Setup(x => x.FindAsync<PayoutAggregate>(command.Id, It.IsAny<CancellationToken>())).ReturnsAsync(registered);
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => new GetPayoutQueryHandler(repository.Object).Handle(new GetPayoutQuery(command.Id, Guid.NewGuid()), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await new GetPayoutQueryHandler(repository.Object).Handle(new GetPayoutQuery(command.Id, Guid.NewGuid()), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.PayoutNotFound.GetCode(), exception.Code);

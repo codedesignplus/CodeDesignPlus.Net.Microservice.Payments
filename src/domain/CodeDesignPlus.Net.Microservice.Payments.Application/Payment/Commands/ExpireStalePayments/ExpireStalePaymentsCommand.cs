@@ -10,7 +10,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// </remarks>
 /// <param name="OlderThan">Cuanto tiene que llevar un cobro sin resolverse para darlo por perdido.</param>
 /// <param name="BatchSize">Cuantos se cierran como mucho en una pasada.</param>
-public record ExpireStalePaymentsCommand(Duration OlderThan, int BatchSize) : IRequest;
+public record ExpireStalePaymentsCommand(Duration OlderThan, int BatchSize) : ICommand;
 
 public class Validator : AbstractValidator<ExpireStalePaymentsCommand>
 {

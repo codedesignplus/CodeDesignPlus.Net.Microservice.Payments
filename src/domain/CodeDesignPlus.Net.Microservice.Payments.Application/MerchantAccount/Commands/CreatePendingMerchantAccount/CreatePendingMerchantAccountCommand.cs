@@ -10,7 +10,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.C
 /// <param name="Tenant">The new tenant.</param>
 /// <param name="Country">ISO 3166-1 alpha-2 country of the tenant.</param>
 /// <param name="CreatedBy">Who created the tenant.</param>
-public record CreatePendingMerchantAccountCommand(Guid Tenant, string Country, Guid CreatedBy) : IRequest;
+public record CreatePendingMerchantAccountCommand(Guid Tenant, string Country, Guid CreatedBy) : ICommand;
 
 public class CreatePendingMerchantAccountCommandValidator : AbstractValidator<CreatePendingMerchantAccountCommand>
 {
@@ -25,9 +25,9 @@ public class CreatePendingMerchantAccountCommandValidator : AbstractValidator<Cr
 /// Creates the account once: the id derives from the tenant, so a redelivered event finds the account already there
 /// and two concurrent deliveries collide on the primary key instead of creating two.
 /// </summary>
-public class CreatePendingMerchantAccountCommandHandler(IMerchantAccountRepository repository, IPubSub pubsub, IOptions<PaymentProvidersOptions> options, ILogger<CreatePendingMerchantAccountCommandHandler> logger) : IRequestHandler<CreatePendingMerchantAccountCommand>
+public class CreatePendingMerchantAccountCommandHandler(IMerchantAccountRepository repository, IPubSub pubsub, IOptions<PaymentProvidersOptions> options, ILogger<CreatePendingMerchantAccountCommandHandler> logger) : ICommandHandler<CreatePendingMerchantAccountCommand>
 {
-    public async Task Handle(CreatePendingMerchantAccountCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(CreatePendingMerchantAccountCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -50,7 +50,7 @@ public class CreatePendingMerchantAccountCommandHandler(IMerchantAccountReposito
 
         if (!written)
         {
-            return;
+            return Unit.Value;
         }
 
         if (provider is null)
@@ -59,5 +59,7 @@ public class CreatePendingMerchantAccountCommandHandler(IMerchantAccountReposito
         }
 
         await pubsub.PublishAsync(created.GetAndClearEvents(), cancellationToken);
+
+        return Unit.Value;
     }
 }

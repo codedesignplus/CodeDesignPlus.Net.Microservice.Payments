@@ -29,7 +29,7 @@ public record InitiatePaymentCommand(
     string? Provider,
     string? ReturnUrl,
     bool PlatformAccount
-) : IRequest<InitiatePaymentResponseDto>;
+) : ICommand<InitiatePaymentResponseDto>;
 
 public class InitiatePaymentCommandValidator : AbstractValidator<InitiatePaymentCommand>
 {

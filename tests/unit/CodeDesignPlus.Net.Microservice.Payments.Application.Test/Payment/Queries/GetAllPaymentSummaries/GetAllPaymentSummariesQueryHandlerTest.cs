@@ -76,7 +76,7 @@ public class GetAllPaymentSummariesQueryHandlerTest
     {
         var handler = new GetAllPaymentSummariesQueryHandler(repository.Object, new Mapper(TypeAdapterConfig.GlobalSettings), user.Object);
 
-        return handler.Handle(new GetAllPaymentSummariesQuery(new C.Criteria()), CancellationToken.None);
+        return handler.Handle(new GetAllPaymentSummariesQuery(new C.Criteria()), CancellationToken.None).AsTask();
     }
 
     private static PaymentAggregate Construir()

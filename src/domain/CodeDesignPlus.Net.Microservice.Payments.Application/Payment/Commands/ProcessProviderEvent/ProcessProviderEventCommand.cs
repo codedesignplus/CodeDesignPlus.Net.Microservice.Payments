@@ -5,7 +5,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// </summary>
 /// <param name="Provider">Provider code from the webhook URL.</param>
 /// <param name="Body">The raw body, exactly as it arrived: its signature is computed over it.</param>
-public record ProcessProviderEventCommand(string Provider, string Body) : IRequest;
+public record ProcessProviderEventCommand(string Provider, string Body) : ICommand;
 
 public class ProcessProviderEventCommandValidator : AbstractValidator<ProcessProviderEventCommand>
 {

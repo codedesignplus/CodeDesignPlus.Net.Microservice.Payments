@@ -10,23 +10,24 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.C
 /// <summary>
 /// Sets the rates the provider charges the tenant in session, as its contract with the provider says.
 /// </summary>
-/// <param name="Default">The rate of every payment method without its own.</param>
-/// <param name="ByPaymentMethod">The payment methods with a rate of their own; null or empty when there are none.</param>
-public record SetMerchantAccountFeeScheduleCommand(ProviderFeeRateInput Default, List<PaymentMethodFeeRateInput>? ByPaymentMethod) : IRequest<MerchantAccountDto>;
+/// <param name="Default">The rate of every payment method without a rate of its own.</param>
+/// <param name="ByPaymentMethod">The payment methods with a rate of their own. Optional.</param>
+public record SetMerchantAccountFeeScheduleCommand(ProviderFeeRateInput Default, List<PaymentMethodFeeRateInput>? ByPaymentMethod) : ICommand<MerchantAccountDto>;
 
 /// <summary>
-/// A rate as the user types it: percentages and the fixed amount in major units (rules 04 and 05).
+/// A rate of the provider as it is written: the percentages as they are (<c>2.65</c> for 2.65 %) and the fixed amount
+/// in major units (pesos, not cents).
 /// </summary>
-/// <param name="RatePercentage">Percentage of the gross (2.65 for 2,65 %).</param>
-/// <param name="FixedAmount">Fixed amount per payment, in major units with its currency.</param>
-/// <param name="TaxRatePercentage">Tax on the commission (19 for 19 %).</param>
+/// <param name="RatePercentage">The percentage of the payment the provider charges, from 0 to 100.</param>
+/// <param name="FixedAmount">The fixed amount the provider charges per payment, in major units with its currency.</param>
+/// <param name="TaxRatePercentage">The tax on the commission, as a percentage from 0 to 100 (VAT in Colombia).</param>
 public record ProviderFeeRateInput(decimal RatePercentage, MoneyInput FixedAmount, decimal TaxRatePercentage);
 
 /// <summary>
 /// The rate of one payment method.
 /// </summary>
-/// <param name="PaymentMethodType">Payment method as the provider names it (for example <c>CARD</c>).</param>
-/// <param name="Rate">Its rate.</param>
+/// <param name="PaymentMethodType">The payment method as the provider names it (up to 50 characters).</param>
+/// <param name="Rate">The rate of the payment method.</param>
 public record PaymentMethodFeeRateInput(string PaymentMethodType, ProviderFeeRateInput Rate);
 
 public class Validator : AbstractValidator<SetMerchantAccountFeeScheduleCommand>
@@ -58,9 +59,9 @@ public class Validator : AbstractValidator<SetMerchantAccountFeeScheduleCommand>
 /// Converts the rates to basis points and minor units and keeps them on the account. The account must exist: it is born
 /// with the tenant, or when a tenant created before collection accounts connects its keys.
 /// </summary>
-public class SetMerchantAccountFeeScheduleCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IOptions<PaymentProvidersOptions> options) : IRequestHandler<SetMerchantAccountFeeScheduleCommand, MerchantAccountDto>
+public class SetMerchantAccountFeeScheduleCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IOptions<PaymentProvidersOptions> options) : ICommandHandler<SetMerchantAccountFeeScheduleCommand, MerchantAccountDto>
 {
-    public async Task<MerchantAccountDto> Handle(SetMerchantAccountFeeScheduleCommand request, CancellationToken cancellationToken)
+    public async ValueTask<MerchantAccountDto> Handle(SetMerchantAccountFeeScheduleCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
         ApplicationGuard.GuidIsEmpty(user.Tenant, Errors.TenantIsRequired);
