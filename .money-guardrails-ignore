@@ -28,7 +28,10 @@ SetMerchantAccountMinimumAmountCommand.cs:53:        Money? minimum = null;
 # convertiría esos $700 en 700 de otra divisa sin un error. ProviderFeeRate.Apply ya devuelve null si el cobro no
 # está en esa moneda, y la comisión queda «no conocida» en el log en vez de calcularse mal.
 #
-# Si Wompi cambia su mínimo o su tarifa, estas líneas cambian con el valor.
+# Son datos del reglamento de Wompi para Colombia y se conservan por decisión del usuario del 2026-12-06 mientras
+# se resuelve pendings/792: los valores por defecto de Wompi deben salir de la cuenta de comercio
+# (SetFeeSchedule, SetMinimumAmount) o de un catálogo del proveedor, no de appsettings. Al cerrar el 792 estas
+# líneas se retiran; mientras tanto, si Wompi cambia su mínimo o su tarifa, cambian con el valor.
 CodeDesignPlus.Net.Microservice.Payments.AsyncWorker/appsettings.json:141:        "COP": 150000
 CodeDesignPlus.Net.Microservice.Payments.AsyncWorker/appsettings.json:149:          "Currency": "COP",
 CodeDesignPlus.Net.Microservice.Payments.gRpc/appsettings.json:129:        "COP": 150000
