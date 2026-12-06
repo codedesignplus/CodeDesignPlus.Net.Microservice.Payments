@@ -9,3 +9,9 @@
 # Esta lista no es una moneda elegida por nosotros: es el catalogo que acepta la pasarela, y sirve
 # para rechazar un pago antes de enviarlo. Si PayU añade o quita una moneda, esta linea cambia.
 Services/Payu/Options/PayuOptions.cs:9:    private readonly string[] CurrenciesSupported = ["COP", "USD", "MXN", "BRL", "PEN", "ARS", "CLP", "CRC", "GTQ", "HNL", "SVC"];
+
+# ─── El mínimo del comercio ya convertido ───────────────────────────────────────
+#
+# El command recibe MoneyInput en unidad mayor (regla 19). La variable es del handler, que vive en el mismo
+# archivo: guarda el resultado de convertirlo con los decimales de la moneda, que es justo lo que pide la regla.
+SetMerchantAccountMinimumAmountCommand.cs:53:        Money? minimum = null;
