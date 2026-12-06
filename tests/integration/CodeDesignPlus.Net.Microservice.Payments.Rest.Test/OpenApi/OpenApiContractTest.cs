@@ -27,7 +27,13 @@ public class OpenApiContractTest : ServerBase<Program>, IClassFixture<Server<Pro
             x.Add("Security:ValidAudiences:0", Guid.NewGuid().ToString());
             x.Add("Security:ValidIssuer", "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0");
         };
-        server.ConfigureServices = services => services.AddSingleton<IPubSub, NoBus>();
+        server.ConfigureServices = services =>
+        {
+            services.AddSingleton<IPubSub, NoBus>();
+
+            // Vault is disabled in the tests, so IVaultTransit is not registered; Mediator still builds the handlers that need it.
+            services.AddSingleton(new Moq.Mock<CodeDesignPlus.Net.Vault.Abstractions.IVaultTransit>().Object);
+        };
     }
 
     private sealed class NoBus : IPubSub
