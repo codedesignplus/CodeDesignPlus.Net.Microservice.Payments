@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Core.Abstractions.Models.Pager;
 using CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Commands.CreateDisbursementRule;
 using CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Commands.UpdateDisbursementRule;
@@ -16,6 +17,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="mapper">Mapper instance for mapping between DTOs and commands.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Reglas de desembolso")]
 public class DisbursementRuleController(IMediator mediator, IMapper mapper) : ControllerBase
 {
     /// <summary>
@@ -29,6 +31,7 @@ public class DisbursementRuleController(IMediator mediator, IMapper mapper) : Co
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A page of disbursement rules.</returns>
     [HttpGet]
+    [Description("Consultar las reglas de desembolso")]
     [ProducesResponseType<Pagination<DisbursementRuleDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
     {
@@ -47,6 +50,7 @@ public class DisbursementRuleController(IMediator mediator, IMapper mapper) : Co
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The disbursement rule.</returns>
     [HttpGet("{id:guid}")]
+    [Description("Consultar una regla de desembolso por id")]
     [ProducesResponseType<DisbursementRuleDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
@@ -67,6 +71,7 @@ public class DisbursementRuleController(IMediator mediator, IMapper mapper) : Co
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The disbursement rule was created.</returns>
     [HttpPost]
+    [Description("Crear una regla de desembolso")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Create([FromBody] CreateDisbursementRuleDto data, CancellationToken cancellationToken)
     {
@@ -87,6 +92,7 @@ public class DisbursementRuleController(IMediator mediator, IMapper mapper) : Co
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The disbursement rule was updated.</returns>
     [HttpPut("{id:guid}")]
+    [Description("Actualizar una regla de desembolso")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateDisbursementRuleDto data, CancellationToken cancellationToken)
     {
@@ -107,6 +113,7 @@ public class DisbursementRuleController(IMediator mediator, IMapper mapper) : Co
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The disbursement rule was deactivated.</returns>
     [HttpPatch("{id:guid}/deactivate")]
+    [Description("Desactivar una regla de desembolso")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken)
     {

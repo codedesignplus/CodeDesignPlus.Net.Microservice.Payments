@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Core.Abstractions.Models.Pager;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Commands.CreateBeneficiary;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Commands.UpdateBeneficiary;
@@ -17,6 +18,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="mapper">Mapper instance for mapping between DTOs and commands.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Beneficiarios de los desembolsos")]
 public class BeneficiaryController(IMediator mediator, IMapper mapper) : ControllerBase
 {
     /// <summary>
@@ -30,6 +32,7 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A page of beneficiaries.</returns>
     [HttpGet]
+    [Description("Consultar los beneficiarios")]
     [ProducesResponseType<Pagination<BeneficiaryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
     {
@@ -48,6 +51,7 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The beneficiary.</returns>
     [HttpGet("{id:guid}")]
+    [Description("Consultar un beneficiario por id")]
     [ProducesResponseType<BeneficiaryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
@@ -66,6 +70,7 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The beneficiary of the user.</returns>
     [HttpGet("user/{userId:guid}")]
+    [Description("Consultar el beneficiario de un usuario")]
     [ProducesResponseType<BeneficiaryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByUserId(Guid userId, CancellationToken cancellationToken)
     {
@@ -85,6 +90,7 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The beneficiary was created.</returns>
     [HttpPost]
+    [Description("Crear un beneficiario")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Create([FromBody] CreateBeneficiaryDto data, CancellationToken cancellationToken)
     {
@@ -104,6 +110,7 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The beneficiary was updated.</returns>
     [HttpPut("{id:guid}")]
+    [Description("Actualizar un beneficiario")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateBeneficiaryDto data, CancellationToken cancellationToken)
     {
@@ -125,6 +132,7 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The beneficiary was deactivated.</returns>
     [HttpPatch("{id:guid}/deactivate")]
+    [Description("Desactivar un beneficiario")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken)
     {

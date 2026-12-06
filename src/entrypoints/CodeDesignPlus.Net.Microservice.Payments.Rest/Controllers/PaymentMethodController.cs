@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Microservice.Payments.Application.PaymentMethod.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="mediator">Mediator instance for sending queries.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Medios de pago")]
 public class PaymentMethodController(IMediator mediator) : ControllerBase
 {
     /// <summary>
@@ -28,6 +30,7 @@ public class PaymentMethodController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The payment methods of the provider.</returns>
     [HttpGet("{provider}")]
+    [Description("Consultar los medios de pago de un proveedor")]
     [AllowAnonymous]
     [ProducesResponseType<List<PaymentMethodDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPaymentMethodByProvider(string provider, [FromQuery] List<TypePaymentMethod> methods, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Microservice.Payments.Application.DateCards.Queries.GetDateCards;
 using Microsoft.AspNetCore.Authorization;
 using CodeDesignPlus.Net.Microservice.Payments.Application.DateCards.DataTransferObjects;
@@ -13,6 +14,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="mediator">Mediator instance for sending queries.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Fechas de vencimiento de tarjetas")]
 public class DateCardsController(IMediator mediator) : ControllerBase
 {
     /// <summary>
@@ -25,6 +27,7 @@ public class DateCardsController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The expiration dates.</returns>
     [HttpGet]
+    [Description("Consultar las fechas de vencimiento de tarjetas")]
     [AllowAnonymous]
     [ProducesResponseType<List<DateCardsDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDateCards(CancellationToken cancellationToken)

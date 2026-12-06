@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Core.Abstractions.Models.Pager;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Queries.GetAllDisbursements;
@@ -13,6 +14,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="mediator">Mediator instance for sending queries.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Desembolsos")]
 public class DisbursementController(IMediator mediator) : ControllerBase
 {
     /// <summary>
@@ -26,6 +28,7 @@ public class DisbursementController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A page of disbursements.</returns>
     [HttpGet]
+    [Description("Consultar los desembolsos")]
     [ProducesResponseType<Pagination<DisbursementDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
     {
@@ -44,6 +47,7 @@ public class DisbursementController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The disbursement.</returns>
     [HttpGet("{id:guid}")]
+    [Description("Consultar un desembolso por id")]
     [ProducesResponseType<DisbursementDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
@@ -62,6 +66,7 @@ public class DisbursementController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The disbursements of the payment.</returns>
     [HttpGet("payment/{paymentId:guid}")]
+    [Description("Consultar los desembolsos de un pago")]
     [ProducesResponseType<List<DisbursementDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByPayment(Guid paymentId, CancellationToken cancellationToken)
     {

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Commands.CreateSavedCard;
 using CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Commands.DeleteSavedCard;
 using CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Commands.SetDefaultCard;
@@ -19,6 +20,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="mapper">Mapper instance for mapping between DTOs and commands.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Tarjetas guardadas")]
 public class SavedCardController(IMediator mediator, IMapper mapper) : ControllerBase
 {
     /// <summary>
@@ -27,6 +29,7 @@ public class SavedCardController(IMediator mediator, IMapper mapper) : Controlle
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The saved cards of the user in session.</returns>
     [HttpGet]
+    [Description("Consultar mis tarjetas guardadas")]
     [ProducesResponseType<List<SavedCardDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
@@ -45,6 +48,7 @@ public class SavedCardController(IMediator mediator, IMapper mapper) : Controlle
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The saved card.</returns>
     [HttpGet("{id:guid}")]
+    [Description("Consultar una tarjeta guardada por id")]
     [ProducesResponseType<SavedCardDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
@@ -65,6 +69,7 @@ public class SavedCardController(IMediator mediator, IMapper mapper) : Controlle
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The card was saved.</returns>
     [HttpPost]
+    [Description("Guardar una tarjeta")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Create([FromBody] CreateSavedCardDto data, CancellationToken cancellationToken)
     {
@@ -84,6 +89,7 @@ public class SavedCardController(IMediator mediator, IMapper mapper) : Controlle
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The card was deleted.</returns>
     [HttpDelete("{id:guid}")]
+    [Description("Eliminar una tarjeta guardada")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
@@ -103,6 +109,7 @@ public class SavedCardController(IMediator mediator, IMapper mapper) : Controlle
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The card is the default one.</returns>
     [HttpPatch("{id:guid}/default")]
+    [Description("Marcar una tarjeta guardada como predeterminada")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> SetDefault(Guid id, CancellationToken cancellationToken)
     {

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.ProcessProviderEvent;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.RefreshPaymentStatus;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetAllPaymentSummaries;
@@ -22,6 +23,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="mediator">Mediator instance for sending commands and queries.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Pagos en línea")]
 public class PaymentController(IMediator mediator) : ControllerBase
 {
     /// <summary>
@@ -36,6 +38,7 @@ public class PaymentController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A page of payments.</returns>
     [HttpGet]
+    [Description("Consultar los pagos")]
     [ProducesResponseType<Pagination<PaymentSummaryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
     {
@@ -59,6 +62,7 @@ public class PaymentController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A page of platform payments.</returns>
     [HttpGet("platform")]
+    [Description("Consultar los pagos de la plataforma")]
     [ProducesResponseType<Pagination<PlatformPaymentDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPlatformPayments([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
     {
@@ -78,6 +82,7 @@ public class PaymentController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The platform payment.</returns>
     [HttpGet("platform/{id:guid}")]
+    [Description("Consultar un pago de la plataforma por id")]
     [ProducesResponseType<PlatformPaymentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPlatformPaymentById(Guid id, CancellationToken cancellationToken)
     {
@@ -100,6 +105,7 @@ public class PaymentController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The event was received; it was applied only if it could be trusted.</returns>
     [HttpPost("notify/{providerName}")]
+    [Description("Recibir un evento de un proveedor de pagos")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
@@ -134,6 +140,7 @@ public class PaymentController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>How the payment ended.</returns>
     [HttpGet("{id:guid}/outcome")]
+    [Description("Consultar el resultado de un pago")]
     [ProducesResponseType<PaymentOutcomeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetOutcome(Guid id, CancellationToken cancellationToken)
     {
@@ -154,6 +161,7 @@ public class PaymentController(IMediator mediator) : ControllerBase
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The status of the payment.</returns>
     [HttpPost("{id:guid}/refresh")]
+    [Description("Actualizar el estado de un pago")]
     [ProducesResponseType<PaymentStatusDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Refresh(Guid id, CancellationToken cancellationToken)
     {

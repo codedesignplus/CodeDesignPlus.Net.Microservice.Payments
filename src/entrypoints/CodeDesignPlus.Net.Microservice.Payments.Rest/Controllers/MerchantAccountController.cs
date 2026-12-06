@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ConnectMerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.DisconnectMerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ReplaceMerchantAccountKeys;
@@ -25,6 +26,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 /// <param name="user">The user in session, whose tenant owns the account.</param>
 [Route("api/[controller]")]
 [ApiController]
+[Description("Cuenta de recaudo de la copropiedad")]
 public class MerchantAccountController(IMediator mediator, IUserContext user) : ControllerBase
 {
     /// <summary>
@@ -37,6 +39,7 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The collection account, without secrets.</returns>
     [HttpGet]
+    [Description("Consultar la cuenta de recaudo")]
     [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
@@ -58,6 +61,7 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The connected account, without secrets.</returns>
     [HttpPost("connect")]
+    [Description("Conectar la cuenta de recaudo")]
     [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Connect([FromBody] ConnectMerchantAccountCommand command, CancellationToken cancellationToken)
     {
@@ -78,6 +82,7 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The account with its new keys, without secrets.</returns>
     [HttpPut("keys")]
+    [Description("Reemplazar las llaves de la cuenta de recaudo")]
     [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReplaceKeys([FromBody] ReplaceMerchantAccountKeysCommand command, CancellationToken cancellationToken)
     {
@@ -99,6 +104,7 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The account with its rates, without secrets.</returns>
     [HttpPut("fee-schedule")]
+    [Description("Configurar las tarifas del proveedor de pagos")]
     [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetFeeSchedule([FromBody] SetMerchantAccountFeeScheduleCommand command, CancellationToken cancellationToken)
     {
@@ -119,6 +125,7 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The account with its minimums, without secrets.</returns>
     [HttpPut("minimum-amount")]
+    [Description("Configurar el monto mínimo del recaudo en línea")]
     [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetMinimumAmount([FromBody] SetMerchantAccountMinimumAmountCommand command, CancellationToken cancellationToken)
     {
@@ -139,6 +146,7 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The account after the check, without secrets.</returns>
     [HttpPost("validate")]
+    [Description("Verificar las llaves de la cuenta de recaudo")]
     [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
     public async Task<IActionResult> Validate(CancellationToken cancellationToken)
@@ -165,6 +173,7 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The account was disconnected.</returns>
     [HttpDelete]
+    [Description("Desconectar la cuenta de recaudo")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Disconnect(CancellationToken cancellationToken)
     {
