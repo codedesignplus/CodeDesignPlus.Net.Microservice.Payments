@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CodeDesignPlus.Net.Microservice.Commons.EntryPoints.Rest.OpenApi;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.ProcessProviderEvent;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.RefreshPaymentStatus;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetAllPaymentSummaries;
@@ -107,6 +108,7 @@ public class PaymentController(IMediator mediator) : ControllerBase
     [HttpPost("notify/{providerName}")]
     [Description("Recibir un evento de un proveedor de pagos")]
     [AllowAnonymous]
+    [ExcludeFromMcp]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Notify(string providerName, CancellationToken cancellationToken)
