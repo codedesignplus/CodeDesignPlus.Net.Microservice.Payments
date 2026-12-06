@@ -3,63 +3,69 @@ using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.DataTransferObjects;
 
 /// <summary>
-/// Lo que un administrador puede ver de un pago: cuanto, de que, en que estado y por donde entro.
+/// A payment as an administrator sees it: how much, for what, how it stands and how it was paid. It carries no card
+/// data, no document of the buyer and no raw answer of the provider.
 /// </summary>
-/// <remarks>
-/// It exists because <see cref="PaymentDto"/> cannot be published: it carries the provider's raw answers
-/// (<c>InitiateResponse</c> and <c>FinalResponse</c>), whose content the provider decides, so a field the provider
-/// adds one day would be published without anyone reviewing it. Of the payment method only its type goes out; the
-/// payer chose it on the provider's page and no card data ever reached this service.
-/// <para>
-/// Cualquier campo que se anada aqui viaja al navegador de quien tenga el permiso de consulta. Antes de
-/// anadir uno, mirar <c>PaymentSummaryDtoHasNoSecretsTest</c>: lleva una lista negra de nombres que
-/// comprueba por reflexion, y los rechaza aunque vengan anidados.
-/// </para>
-/// </remarks>
+// Existe porque PaymentDto no se puede publicar: lleva las respuestas crudas del proveedor (InitiateResponse y
+// FinalResponse), cuyo contenido decide el proveedor. Cualquier campo que se añada aquí viaja al navegador de quien tenga
+// permiso de consulta: antes de añadir uno, mirar PaymentSummaryDtoHasNoSecretsTest, que rechaza por reflexión una lista
+// de nombres prohibidos, también anidados.
 public class PaymentSummaryDto : IDtoBase
 {
-    /// <summary>Identificador del pago.</summary>
+    /// <summary>
+    /// The identifier of the payment.
+    /// </summary>
+    /// <example>e3b0c442-98fc-4c14-9afb-f4c8996fb924</example>
     public required Guid Id { get; set; }
 
-    /// <summary>Modulo que origino el cobro (por ejemplo <c>Invoicing</c> o <c>Parking</c>).</summary>
+    /// <summary>
+    /// The module that started the payment.
+    /// </summary>
+    /// <example>Parking</example>
     public string Module { get; set; } = null!;
 
     /// <summary>
-    /// Identificador del registro del modulo por el que se cobra.
+    /// The identifier of the record of the module the payment is for (an invoice or a booking, for example).
     /// </summary>
-    /// <remarks>
-    /// Es lo que permite saltar de un cobro a la cuenta de cobro o a la reserva que lo origino. Sin el, el
-    /// listado dice que hay un pago de cierto importe pero no de que, que es la mitad de la pregunta.
-    /// </remarks>
+    /// <example>6a1f3c5e-7b9d-4f2a-8c4e-1d3f5a7b9c2e</example>
     public Guid ReferenceId { get; set; }
 
-    /// <summary>Estado en que quedo el pago segun la pasarela.</summary>
+    /// <summary>
+    /// How the payment stands.
+    /// </summary>
     public PaymentStatus Status { get; set; }
 
-    /// <summary>Importe cobrado, en unidades menores y con su moneda.</summary>
+    /// <summary>
+    /// The amount charged, in minor units with its currency.
+    /// </summary>
     public Net.ValueObjects.Financial.Money Total { get; set; } = null!;
 
-    /// <summary>Descripcion con la que se inicio el cobro.</summary>
+    /// <summary>
+    /// The description the payment was started with.
+    /// </summary>
+    /// <example>Parking space booking, 15 Jul 2027</example>
     public string Description { get; set; } = null!;
 
-    /// <summary>Code of the provider that processed the transaction.</summary>
+    /// <summary>
+    /// The code of the provider that processed the payment.
+    /// </summary>
+    /// <example>Wompi</example>
     public string PaymentProvider { get; set; } = null!;
 
     /// <summary>
-    /// Instante en que se inicio el cobro.
+    /// When the payment was started. Compare it with now to find payments that have been in progress for hours.
     /// </summary>
-    /// <remarks>
-    /// Es la fecha que de verdad se mira en esta pantalla: un pago lleva horas en <c>Initiated</c> o no, y
-    /// eso solo se sabe contra el momento en que arranco.
-    /// </remarks>
     public Instant CreatedAt { get; set; }
 
     /// <summary>
-    /// Payment method the payer chose on the provider's page (for example <c>CARD</c> or <c>PSE</c>); null until
-    /// the provider reports it.
+    /// The payment method the payer chose on the provider's page. <c>null</c> until the provider reports it.
     /// </summary>
+    /// <example>PSE</example>
     public string? PaymentMethodType { get; set; }
 
-    /// <summary>Nombre del comprador. Nunca su documento.</summary>
+    /// <summary>
+    /// The name of the buyer. Never their document.
+    /// </summary>
+    /// <example>Carlos Andrés Ramírez</example>
     public string BuyerName { get; set; } = null!;
 }

@@ -2,9 +2,9 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.DataTran
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Queries.GetDisbursementsByPayment;
 
-public class GetDisbursementsByPaymentQueryHandler(IDisbursementRepository repository, IMapper mapper, IUserContext user) : IRequestHandler<GetDisbursementsByPaymentQuery, List<DisbursementDto>>
+public class GetDisbursementsByPaymentQueryHandler(IDisbursementRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetDisbursementsByPaymentQuery, List<DisbursementDto>>
 {
-    public async Task<List<DisbursementDto>> Handle(GetDisbursementsByPaymentQuery request, CancellationToken cancellationToken)
+    public async ValueTask<List<DisbursementDto>> Handle(GetDisbursementsByPaymentQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

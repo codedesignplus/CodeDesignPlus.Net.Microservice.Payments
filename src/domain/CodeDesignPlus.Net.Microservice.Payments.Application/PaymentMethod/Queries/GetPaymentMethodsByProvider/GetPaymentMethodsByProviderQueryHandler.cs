@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.PaymentMethod.Queries.GetPaymentMethodsByProvider;
 
-public class GetPaymentMethodsByProviderQueryHandler(IPaymentMethodRepository repository, IMapper mapper, ICacheManager cacheManager) : IRequestHandler<GetPaymentMethodsByProviderQuery, List<PaymentMethodDto>>
+public class GetPaymentMethodsByProviderQueryHandler(IPaymentMethodRepository repository, IMapper mapper, ICacheManager cacheManager) : IQueryHandler<GetPaymentMethodsByProviderQuery, List<PaymentMethodDto>>
 {
-    public async Task<List<PaymentMethodDto>> Handle(GetPaymentMethodsByProviderQuery request, CancellationToken cancellationToken)
+    public async ValueTask<List<PaymentMethodDto>> Handle(GetPaymentMethodsByProviderQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

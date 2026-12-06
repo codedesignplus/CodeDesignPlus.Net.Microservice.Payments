@@ -1,28 +1,30 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.DataTransferObjects;
 
 /// <summary>
-/// How a payment stands, for the page the provider returns to and for the modules that charged it.
+/// How a payment stands, for the page the provider returns the payer to.
 /// </summary>
 public class PaymentStatusDto
 {
     /// <summary>
-    /// Id of the payment.
+    /// The identifier of the payment.
     /// </summary>
+    /// <example>e3b0c442-98fc-4c14-9afb-f4c8996fb924</example>
     public Guid Id { get; set; }
 
     /// <summary>
-    /// Current status.
+    /// How the payment stands.
     /// </summary>
     public PaymentStatus Status { get; set; }
 
     /// <summary>
-    /// What the provider captured, in minor units; only once the payment succeeded.
+    /// What the provider captured, in minor units with its currency. <c>null</c> unless the payment succeeded.
     /// </summary>
     public Net.ValueObjects.Financial.Money? CapturedAmount { get; set; }
 
     /// <summary>
-    /// Code of the provider that processes the payment.
+    /// The code of the provider that processes the payment.
     /// </summary>
+    /// <example>Wompi</example>
     public string Provider { get; set; } = null!;
 
     /// <summary>

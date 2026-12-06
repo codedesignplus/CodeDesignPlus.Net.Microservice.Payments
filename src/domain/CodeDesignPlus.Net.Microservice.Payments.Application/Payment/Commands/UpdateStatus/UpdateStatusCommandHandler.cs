@@ -13,9 +13,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// that window is open another failure changes nothing; once it ends, the reconciliation brings the failure back and the
 /// payment closes.
 /// </remarks>
-public class UpdateStatusCommandHandler(IPaymentRepository repository, IUserContext user, IPubSub pubsub, ILiveChannelGrpc liveChannel, IProviderFeeCalculator fees) : IRequestHandler<UpdateStatusCommand>
+public class UpdateStatusCommandHandler(IPaymentRepository repository, IUserContext user, IPubSub pubsub, ILiveChannelGrpc liveChannel, IProviderFeeCalculator fees) : ICommandHandler<UpdateStatusCommand>
 {
-    public async Task Handle(UpdateStatusCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(UpdateStatusCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -68,7 +68,7 @@ public class UpdateStatusCommandHandler(IPaymentRepository repository, IUserCont
 
         if (saved is null)
         {
-            return;
+            return Unit.Value;
         }
 
         await pubsub.PublishAsync(saved.GetAndClearEvents(), cancellationToken);
@@ -93,6 +93,8 @@ public class UpdateStatusCommandHandler(IPaymentRepository repository, IUserCont
                 user.Tenant,
                 cancellationToken: cancellationToken);
         }
+
+        return Unit.Value;
     }
 
     private Task<PaymentAggregate> FindAsync(Guid id, CancellationToken cancellationToken)

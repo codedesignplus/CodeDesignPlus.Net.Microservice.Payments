@@ -1,38 +1,37 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.DataTransferObjects;
 
 /// <summary>
-/// How a payment ended, for the screen that tells the payer why it did not go through (pendings/622).
+/// How a payment ended, for the screen that tells the payer why it did not go through. It carries no card data and no
+/// raw answer of the provider.
 /// </summary>
-/// <remarks>
-/// It carries no card data and none of the provider's raw response: only the normalized status, the reason and what the
-/// bank or the provider said.
-/// </remarks>
 public class PaymentOutcomeDto
 {
     /// <summary>
-    /// Id of the payment.
+    /// The identifier of the payment.
     /// </summary>
+    /// <example>e3b0c442-98fc-4c14-9afb-f4c8996fb924</example>
     public Guid Id { get; set; }
 
     /// <summary>
-    /// Current status.
+    /// How the payment stands.
     /// </summary>
     public PaymentStatus Status { get; set; }
 
     /// <summary>
-    /// Why it did not succeed; <see cref="PaymentFailureReason.None"/> while in progress, when it succeeded or when it
-    /// closed before the reason was recorded.
+    /// Why it did not succeed; <c>None</c> while it is in progress, when it succeeded or when it closed before the reason
+    /// was known.
     /// </summary>
     public PaymentFailureReason FailureReason { get; set; }
 
     /// <summary>
-    /// What the bank or the provider said, as they said it; null when they said nothing.
+    /// What the bank or the provider said, as they said it. <c>null</c> when they said nothing.
     /// </summary>
+    /// <example>Fondos insuficientes</example>
     public string? ProviderMessage { get; set; }
 
     /// <summary>
-    /// Until when the payer can retry on the provider's page after a declined attempt; set while the status is AwaitingRetry
-    /// and kept afterwards (pendings/622).
+    /// Until when the payer can try again on the provider's page after a declined attempt; set while the status is
+    /// <c>AwaitingRetry</c> and kept afterwards.
     /// </summary>
     public Instant? RetryWindowEndsAt { get; set; }
 

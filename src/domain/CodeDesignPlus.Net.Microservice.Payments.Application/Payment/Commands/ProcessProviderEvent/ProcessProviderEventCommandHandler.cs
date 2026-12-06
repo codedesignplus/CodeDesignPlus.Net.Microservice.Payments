@@ -25,9 +25,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// provider does not keep retrying something that will never be accepted.
 /// </para>
 /// </remarks>
-public class ProcessProviderEventCommandHandler(IPaymentRepository repository, IPaymentProviderFactory providers, IMerchantCredentialsResolver credentialsResolver, IMerchantAccountHealth health, IMediator mediator, IPubSub pubsub, ILogger<ProcessProviderEventCommandHandler> logger) : IRequestHandler<ProcessProviderEventCommand>
+public class ProcessProviderEventCommandHandler(IPaymentRepository repository, IPaymentProviderFactory providers, IMerchantCredentialsResolver credentialsResolver, IMerchantAccountHealth health, IMediator mediator, IPubSub pubsub, ILogger<ProcessProviderEventCommandHandler> logger) : ICommandHandler<ProcessProviderEventCommand>
 {
-    public async Task Handle(ProcessProviderEventCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(ProcessProviderEventCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -39,14 +39,14 @@ public class ProcessProviderEventCommandHandler(IPaymentRepository repository, I
         {
             await ProcessRefundAsync(collect, request.Body, cancellationToken);
 
-            return;
+            return Unit.Value;
         }
 
         if (!Guid.TryParse(notification.Reference, out var paymentId))
         {
             logger.LogWarning("Event from {Provider} discarded: its reference {Reference} is not a payment of this service.", collect.Code, notification.Reference);
 
-            return;
+            return Unit.Value;
         }
 
         var payment = await repository.FindAsync<PaymentAggregate>(paymentId, cancellationToken);
@@ -55,7 +55,7 @@ public class ProcessProviderEventCommandHandler(IPaymentRepository repository, I
         {
             logger.LogWarning("Event from {Provider} discarded: no payment {PaymentId} of that provider.", collect.Code, paymentId);
 
-            return;
+            return Unit.Value;
         }
 
         var credentials = await credentialsResolver.ForPaymentAsync(payment, cancellationToken);
@@ -64,7 +64,7 @@ public class ProcessProviderEventCommandHandler(IPaymentRepository repository, I
         {
             logger.LogWarning("Event from {Provider} for payment {PaymentId} of tenant {Tenant} discarded: the collection account has no keys to verify it.", collect.Code, paymentId, payment.Tenant);
 
-            return;
+            return Unit.Value;
         }
 
         var outcome = notification.Outcome;
@@ -77,7 +77,7 @@ public class ProcessProviderEventCommandHandler(IPaymentRepository repository, I
             {
                 logger.LogWarning("Event from {Provider} for payment {PaymentId} of tenant {Tenant} discarded: its signature does not match the account's secret.", collect.Code, paymentId, payment.Tenant);
 
-                return;
+                return Unit.Value;
             }
 
             await health.ReportRejectionAsync(payment, Errors.MerchantEventsSecretDoesNotVerify, cancellationToken);
@@ -93,10 +93,12 @@ public class ProcessProviderEventCommandHandler(IPaymentRepository repository, I
         {
             logger.LogInformation("Event from {Provider} for payment {PaymentId}: still {Status}.", collect.Code, paymentId, outcome.Status);
 
-            return;
+            return Unit.Value;
         }
 
         await mediator.Send(new UpdateStatusCommand(payment.Id, outcome.Status, outcome.Raw, outcome.TransactionId, outcome.Amount, outcome.PaymentMethodType, outcome.ReportedFee, outcome.FailureReason, outcome.ProviderMessage, outcome.RetryableUntil, outcome.CardType), cancellationToken);
+
+        return Unit.Value;
     }
 
     /// <summary>

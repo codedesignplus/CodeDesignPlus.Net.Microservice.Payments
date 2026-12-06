@@ -11,9 +11,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.R
 /// A repeated request with the same id answers the payout already registered instead of creating another: the caller
 /// may retry after a timeout without paying twice.
 /// </remarks>
-public class RequestPayoutCommandHandler(IPayoutRepository repository, IMerchantAccountRepository accountRepository, IBeneficiaryRepository beneficiaryRepository, IPubSub pubsub, ILogger<RequestPayoutCommandHandler> logger) : IRequestHandler<RequestPayoutCommand, PayoutDto>
+public class RequestPayoutCommandHandler(IPayoutRepository repository, IMerchantAccountRepository accountRepository, IBeneficiaryRepository beneficiaryRepository, IPubSub pubsub, ILogger<RequestPayoutCommandHandler> logger) : ICommandHandler<RequestPayoutCommand, PayoutDto>
 {
-    public async Task<PayoutDto> Handle(RequestPayoutCommand request, CancellationToken cancellationToken)
+    public async ValueTask<PayoutDto> Handle(RequestPayoutCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

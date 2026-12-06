@@ -13,23 +13,29 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataT
 namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 
 /// <summary>
-/// The collection account of the tenant in session: its own merchant at the payment provider.
+/// Collection account: the merchant the tenant of the request has at the payment provider, which receives the money
+/// its payers pay online. Connect it with the keys of the provider's panel, set the rates the provider charges and the
+/// smallest amount that is collected online.
 /// </summary>
 /// <remarks>
-/// The keys go in and never come back: the answers carry only the public key and the last four characters of each
+/// The keys go in and never come back: the responses carry only the public key and the last four characters of each
 /// secret.
 /// </remarks>
-/// <param name="mediator">Mediator instance for sending commands.</param>
+/// <param name="mediator">Mediator instance for sending commands and queries.</param>
 /// <param name="user">The user in session, whose tenant owns the account.</param>
 [Route("api/[controller]")]
 [ApiController]
 public class MerchantAccountController(IMediator mediator, IUserContext user) : ControllerBase
 {
     /// <summary>
-    /// The collection account of the tenant in session; a tenant without one is answered as waiting for its keys.
+    /// Gets the collection account
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The account, without secrets.</response>
+    /// <remarks>
+    /// A tenant that has not connected its keys yet gets an account in status <c>PendingConnection</c>, with the
+    /// provider's default rates and minimums. <c>eventsUrl</c> is the webhook URL to configure on the provider's panel.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The collection account, without secrets.</returns>
     [HttpGet]
     [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
@@ -40,13 +46,19 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
-    /// Connects the account with the keys of the tenant's own merchant, after validating them with the provider.
+    /// Connects the collection account
     /// </summary>
-    /// <param name="command">The keys.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The connected account, without secrets.</response>
-    /// <response code="400">If the keys do not work for this deployment or the account is already connected.</response>
+    /// <remarks>
+    /// The keys are checked with the provider before anything is stored, and the secrets are kept in a secrets vault. Keys of
+    /// the wrong environment for this deployment (test keys in production, for example), keys the provider rejects or
+    /// an account that is already connected are rejected with a 400. To change the keys of a connected account, replace
+    /// them instead.
+    /// </remarks>
+    /// <param name="command">The keys of the merchant.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The connected account, without secrets.</returns>
     [HttpPost("connect")]
+    [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Connect([FromBody] ConnectMerchantAccountCommand command, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(command, cancellationToken);
@@ -55,13 +67,18 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
-    /// Replaces the keys of the connected account, after validating the new ones with the provider.
+    /// Replaces the keys of the collection account
     /// </summary>
-    /// <param name="command">The new keys.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The account with its new keys, without secrets.</response>
-    /// <response code="400">If the keys do not work for this deployment or the account is not connected.</response>
+    /// <remarks>
+    /// For when the keys were rotated on the provider's panel. The new keys are checked with the provider before they
+    /// replace the old ones. Keys that do not work for this deployment or an account that is not connected are rejected
+    /// with a 400.
+    /// </remarks>
+    /// <param name="command">The new keys of the merchant.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account with its new keys, without secrets.</returns>
     [HttpPut("keys")]
+    [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReplaceKeys([FromBody] ReplaceMerchantAccountKeysCommand command, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(command, cancellationToken);
@@ -70,13 +87,19 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
-    /// Sets the rates the provider charges the tenant, which compute the commission of each payment from now on.
+    /// Sets the rates of the provider
     /// </summary>
-    /// <param name="command">The rates: percentages and the fixed amount in major units.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The account with its rates, without secrets.</response>
-    /// <response code="400">If the rates are not valid or the tenant has no collection account yet.</response>
+    /// <remarks>
+    /// The rates the provider charges the tenant, as its contract says: a default rate and, optionally, one per payment
+    /// method. They compute the commission of the payments approved from now on. Percentages go as they are written
+    /// (<c>2.65</c> for 2.65 %) and the fixed amount in major units (pesos, not cents); the response gives them back in
+    /// basis points and minor units.
+    /// </remarks>
+    /// <param name="command">The rates.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account with its rates, without secrets.</returns>
     [HttpPut("fee-schedule")]
+    [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetFeeSchedule([FromBody] SetMerchantAccountFeeScheduleCommand command, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(command, cancellationToken);
@@ -85,14 +108,18 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
-    /// Sets the smallest payment the tenant accepts online, or clears it with a null minimum (pendings/660). It can raise the
-    /// provider's minimum, never lower it.
+    /// Sets the minimum amount collected online
     /// </summary>
-    /// <param name="command">The minimum in major units with its currency, or null.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The account with its minimums, without secrets.</response>
-    /// <response code="400">If the minimum is not positive, is below the provider's, or the tenant has no collection account yet.</response>
+    /// <remarks>
+    /// The smallest payment the tenant accepts online, in major units (pesos, not cents). It can raise the provider's
+    /// minimum, never lower it: a minimum below the provider's is rejected with a 400. Send <c>null</c> to keep only the
+    /// provider's minimum.
+    /// </remarks>
+    /// <param name="command">The minimum, or <c>null</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account with its minimums, without secrets.</returns>
     [HttpPut("minimum-amount")]
+    [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetMinimumAmount([FromBody] SetMerchantAccountMinimumAmountCommand command, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(command, cancellationToken);
@@ -101,14 +128,19 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
-    /// Checks the stored keys against the provider again: the account ends Active when they work and Invalid when the
-    /// provider rejects them.
+    /// Checks the keys of the collection account
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The account after the check, without secrets.</response>
-    /// <response code="400">If the account is not connected.</response>
-    /// <response code="503">If the provider or the Vault did not answer; the account is left as it was.</response>
+    /// <remarks>
+    /// Checks the stored keys with the provider again: the account ends <c>Active</c> when they work and
+    /// <c>Invalid</c> when the provider rejects them, with the reason in <c>invalidReasonCode</c> and
+    /// <c>invalidReasonMessage</c>. An account that is not connected is rejected with a 400. When the provider does
+    /// not answer, it responds 503 and the account is left as it was; try again later.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account after the check, without secrets.</returns>
     [HttpPost("validate")]
+    [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
     public async Task<IActionResult> Validate(CancellationToken cancellationToken)
     {
         try
@@ -124,12 +156,16 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
-    /// Disconnects the account and deletes its keys; online payments stop until it is connected again.
+    /// Disconnects the collection account
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="204">The account was disconnected.</response>
-    /// <response code="400">If the account is not connected.</response>
+    /// <remarks>
+    /// Deletes the keys and leaves the account <c>Disabled</c>: online payments stop until it is connected again. An
+    /// account that is not connected is rejected with a 400.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account was disconnected.</returns>
     [HttpDelete]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Disconnect(CancellationToken cancellationToken)
     {
         await mediator.Send(new DisconnectMerchantAccountCommand(), cancellationToken);

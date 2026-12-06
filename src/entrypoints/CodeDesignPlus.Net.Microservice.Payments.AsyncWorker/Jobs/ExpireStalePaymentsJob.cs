@@ -2,7 +2,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.Expi
 using CodeDesignPlus.Net.Hangfire.Abstractions;
 using CodeDesignPlus.Net.Hangfire.Abstractions.Attributes;
 using Hangfire;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using NodaTime;
 

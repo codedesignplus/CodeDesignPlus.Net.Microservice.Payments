@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Commands.CreateBeneficiary;
 
-public class CreateBeneficiaryCommandHandler(IBeneficiaryRepository repository, IUserContext user) : IRequestHandler<CreateBeneficiaryCommand>
+public class CreateBeneficiaryCommandHandler(IBeneficiaryRepository repository, IUserContext user) : ICommandHandler<CreateBeneficiaryCommand>
 {
-    public async Task Handle(CreateBeneficiaryCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(CreateBeneficiaryCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -29,5 +29,7 @@ public class CreateBeneficiaryCommandHandler(IBeneficiaryRepository repository, 
         );
 
         await repository.CreateAsync(aggregate, cancellationToken);
+
+        return Unit.Value;
     }
 }

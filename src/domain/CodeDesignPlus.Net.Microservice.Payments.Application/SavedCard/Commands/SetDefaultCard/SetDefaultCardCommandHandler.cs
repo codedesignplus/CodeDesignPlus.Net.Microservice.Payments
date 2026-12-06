@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Commands.SetDefaultCard;
 
-public class SetDefaultCardCommandHandler(ISavedCardRepository repository, IUserContext user) : IRequestHandler<SetDefaultCardCommand>
+public class SetDefaultCardCommandHandler(ISavedCardRepository repository, IUserContext user) : ICommandHandler<SetDefaultCardCommand>
 {
-    public async Task Handle(SetDefaultCardCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(SetDefaultCardCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -26,5 +26,7 @@ public class SetDefaultCardCommandHandler(ISavedCardRepository repository, IUser
         aggregate.SetAsDefault();
 
         await repository.UpdateAsync(aggregate, cancellationToken);
+
+        return Unit.Value;
     }
 }

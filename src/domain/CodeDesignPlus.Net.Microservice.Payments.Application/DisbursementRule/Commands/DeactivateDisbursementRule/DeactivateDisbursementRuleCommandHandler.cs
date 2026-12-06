@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Commands.DeactivateDisbursementRule;
 
-public class DeactivateDisbursementRuleCommandHandler(IDisbursementRuleRepository repository, IUserContext user) : IRequestHandler<DeactivateDisbursementRuleCommand>
+public class DeactivateDisbursementRuleCommandHandler(IDisbursementRuleRepository repository, IUserContext user) : ICommandHandler<DeactivateDisbursementRuleCommand>
 {
-    public async Task Handle(DeactivateDisbursementRuleCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeactivateDisbursementRuleCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -13,5 +13,7 @@ public class DeactivateDisbursementRuleCommandHandler(IDisbursementRuleRepositor
         aggregate.Deactivate();
 
         await repository.UpdateAsync(aggregate, cancellationToken);
+
+        return Unit.Value;
     }
 }

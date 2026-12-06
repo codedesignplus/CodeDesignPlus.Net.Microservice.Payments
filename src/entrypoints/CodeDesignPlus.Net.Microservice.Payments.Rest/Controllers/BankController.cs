@@ -3,27 +3,29 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 
-
 /// <summary>
-/// Controller for handling bank-related operations.
+/// Banks: the banks of the country that the payment provider can pay to, for the forms that ask for a bank account.
 /// </summary>
-/// <param name="mediator">Mediator instance for sending commands.</param>
+/// <remarks>
+/// Reading the list needs no token.
+/// </remarks>
+/// <param name="mediator">Mediator instance for sending commands and queries.</param>
 [Route("api/[controller]")]
 [ApiController]
 public class BankController(IMediator mediator) : ControllerBase
 {
     /// <summary>
-    /// Retrieves a list of all banks.
+    /// Lists the banks
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <returns>204 No Content if successful.</returns>
+    /// <remarks>
+    /// Each bank says whether it is active; offer only the active ones in new forms. Use the <c>code</c> of the bank
+    /// when another operation asks for it.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The banks.</returns>
     [HttpGet]
     [AllowAnonymous]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<BanksDto>))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(string))]
-    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(string))]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
+    [ProducesResponseType<List<BanksDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllBanks(CancellationToken cancellationToken)
     {
         var data = await mediator.Send(new GetAllBanksQuery(), cancellationToken);

@@ -34,7 +34,7 @@ public class SavedCardOwnershipTest
         var handler = new GetSavedCardByIdQueryHandler(repository.Object, new Mock<IMapper>().Object, user.Object);
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => handler.Handle(new GetSavedCardByIdQuery(card.Id), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await handler.Handle(new GetSavedCardByIdQuery(card.Id), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.SavedCardNotFound.GetCode(), exception.Code);
@@ -48,7 +48,7 @@ public class SavedCardOwnershipTest
         var handler = new DeleteSavedCardCommandHandler(repository.Object, user.Object, pubsub.Object);
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => handler.Handle(new DeleteSavedCardCommand(card.Id), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await handler.Handle(new DeleteSavedCardCommand(card.Id), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.SavedCardNotFound.GetCode(), exception.Code);
@@ -63,7 +63,7 @@ public class SavedCardOwnershipTest
         var handler = new SetDefaultCardCommandHandler(repository.Object, user.Object);
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => handler.Handle(new SetDefaultCardCommand(card.Id), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await handler.Handle(new SetDefaultCardCommand(card.Id), CancellationToken.None));
 
         // Assert
         Assert.Equal(AppErrors.SavedCardNotFound.GetCode(), exception.Code);

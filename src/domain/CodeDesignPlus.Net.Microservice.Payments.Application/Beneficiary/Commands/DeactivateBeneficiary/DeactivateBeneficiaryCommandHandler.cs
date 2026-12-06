@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Commands.DeactivateBeneficiary;
 
-public class DeactivateBeneficiaryCommandHandler(IBeneficiaryRepository repository, IUserContext user) : IRequestHandler<DeactivateBeneficiaryCommand>
+public class DeactivateBeneficiaryCommandHandler(IBeneficiaryRepository repository, IUserContext user) : ICommandHandler<DeactivateBeneficiaryCommand>
 {
-    public async Task Handle(DeactivateBeneficiaryCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeactivateBeneficiaryCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -13,5 +13,7 @@ public class DeactivateBeneficiaryCommandHandler(IBeneficiaryRepository reposito
         aggregate.Deactivate();
 
         await repository.UpdateAsync(aggregate, cancellationToken);
+
+        return Unit.Value;
     }
 }

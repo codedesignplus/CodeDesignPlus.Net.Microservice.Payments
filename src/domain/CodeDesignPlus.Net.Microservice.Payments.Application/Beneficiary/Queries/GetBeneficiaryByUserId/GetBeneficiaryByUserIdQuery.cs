@@ -2,4 +2,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.DataTrans
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetBeneficiaryByUserId;
 
-public record GetBeneficiaryByUserIdQuery(Guid UserId) : IRequest<BeneficiaryDto>;
+public record GetBeneficiaryByUserIdQuery(Guid UserId) : IQuery<BeneficiaryDto>;

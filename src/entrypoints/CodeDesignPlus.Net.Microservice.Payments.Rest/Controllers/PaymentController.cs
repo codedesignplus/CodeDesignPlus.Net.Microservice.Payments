@@ -13,58 +13,51 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.DataTransferO
 namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 
 /// <summary>
-/// Controller for handling payment operations.
+/// Payments: the online charges started for the modules of the platform, how each one ended and the webhook the
+/// payment providers post their events to.
 /// </summary>
-/// <param name="mediator">Mediator instance for sending commands.</param>
+/// <remarks>
+/// No operation returns card data, the buyer's document or the raw answers of the provider.
+/// </remarks>
+/// <param name="mediator">Mediator instance for sending commands and queries.</param>
 [Route("api/[controller]")]
 [ApiController]
 public class PaymentController(IMediator mediator) : ControllerBase
 {
     /// <summary>
-    /// Listado paginado de cobros, de solo consulta, para la administracion de la copropiedad.
+    /// Lists the payments
     /// </summary>
     /// <remarks>
-    /// Es de administracion: responde a "que cobros hay en curso y como acabaron", que hasta ahora no se
-    /// podia ver en ninguna pantalla. Lo que de verdad se mira son los que llevan horas en <c>Iniciado</c>,
-    /// asi que el filtro por estado y el orden por fecha llegan en el <c>Criteria</c>.
-    /// <para>
-    /// <b>No devuelve datos de tarjeta</b>, y no es una omision que se pueda relajar. Del medio de pago
-    /// salen el tipo y los cuatro ultimos digitos, nada mas: el token de la pasarela permitiria cobrar, el
-    /// codigo de seguridad no puede siquiera estar almacenado, y el nombre del titular y el documento del
-    /// comprador son dato personal que esta pantalla no necesita para nada. Por eso responde
-    /// <c>PaymentSummaryDto</c> y no <c>PaymentDto</c>, que es el contrato interno del microservicio.
-    /// </para>
-    /// <para>
-    /// Tampoco salen <c>InitiateResponse</c> ni <c>FinalResponse</c>: son la respuesta cruda del proveedor
-    /// y su contenido no lo decidimos nosotros.
-    /// </para>
+    /// Lists the payments of the tenant, read only. Filter, sort and page with the query parameters. For example, the
+    /// ones still in progress, oldest first: <c>filters=status=1&amp;orderBy=createdAt</c>. Of the payment method only
+    /// its type is returned, and of the buyer only the name.
     /// </remarks>
-    /// <param name="criteria">Filtros, orden y pagina.</param>
-    /// <param name="cancellationToken">Token para monitorear solicitudes de cancelacion.</param>
-    /// <response code="200">La pagina de cobros, sin datos de tarjeta ni del documento del comprador.</response>
-    /// <response code="403">Si el usuario no tiene permiso para consultar los cobros.</response>
+    /// <param name="criteria">Filters, order and paging.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A page of payments.</returns>
     [HttpGet]
     [ProducesResponseType<Pagination<PaymentSummaryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
     {
+        // Responde PaymentSummaryDto y no PaymentDto: este no lleva datos de tarjeta, documento del comprador ni las
+        // respuestas crudas del proveedor (InitiateResponse y FinalResponse).
         var result = await mediator.Send(new GetAllPaymentSummariesQuery(criteria), cancellationToken);
 
         return Ok(result);
     }
 
     /// <summary>
-    /// The payments charged to the platform's own merchant account (the licenses of ExcellenceForge), for the Super Admin
-    /// (pendings/674).
+    /// Lists the payments of the platform
     /// </summary>
     /// <remarks>
-    /// With the provider, the method and the transaction, the status and its date, the order it charges
-    /// (<c>referenceId</c>) and the gross, the commission, its tax and the net. Only the platform's: the condition goes in
-    /// the filter whatever the client sends. Never the buyer's document nor the provider's raw answers.
+    /// The payments charged to the platform's own collection account: the license orders. Each one comes with the
+    /// provider, the payment method, the transaction, the status and the amounts: the gross, the provider's commission,
+    /// its tax and the net. Filter, sort and page with the query parameters; the condition of being a platform payment is
+    /// always added to the filter.
     /// </remarks>
-    /// <param name="criteria">Filters, order and page.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The page of platform payments.</response>
-    /// <response code="403">If the user may not read the platform's payments.</response>
+    /// <param name="criteria">Filters, order and paging.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A page of platform payments.</returns>
     [HttpGet("platform")]
     [ProducesResponseType<Pagination<PlatformPaymentDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPlatformPayments([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
@@ -75,14 +68,15 @@ public class PaymentController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// One payment charged to the platform's own merchant account: the payment of a license order, read by the order's
-    /// <c>paymentId</c> (pendings/674).
+    /// Gets a payment of the platform
     /// </summary>
-    /// <param name="id">Id of the payment.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The payment.</response>
-    /// <response code="400">If it does not exist or is not a platform payment.</response>
-    /// <response code="403">If the user may not read the platform's payments.</response>
+    /// <remarks>
+    /// Read it with the <c>paymentId</c> of the license order. A payment that does not exist or is not a platform
+    /// payment is rejected with a 400.
+    /// </remarks>
+    /// <param name="id">The identifier of the payment.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The platform payment.</returns>
     [HttpGet("platform/{id:guid}")]
     [ProducesResponseType<PlatformPaymentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPlatformPaymentById(Guid id, CancellationToken cancellationToken)
@@ -93,24 +87,25 @@ public class PaymentController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// The single webhook every merchant account posts its events to.
+    /// Receives an event of a payment provider
     /// </summary>
     /// <remarks>
-    /// The body is read raw because the signature is computed over it. Whose secret verifies it is decided by the
-    /// event's reference, so one URL serves every tenant's merchant and the platform's. An event that cannot be
-    /// trusted is discarded and logged, and still answered 200 so the provider stops retrying it. When the Vault or
-    /// the provider does not answer, it is answered 503 so the provider retries; the reconciliation job recovers what
-    /// is left.
+    /// The webhook the payment provider posts its events to: one URL for every collection account, the one each
+    /// account shows in <c>eventsUrl</c>. It needs no token; the event is trusted only if its signature matches the
+    /// secret of the account its reference points to. An event that cannot be trusted is discarded and still answered
+    /// with a 200, so the provider stops sending it. When a dependency does not answer, it responds 503 so the provider
+    /// sends it again.
     /// </remarks>
-    /// <param name="providerName">Code of the provider that posts the event (for example <c>wompi</c>).</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The event was received; it was applied only if it could be trusted.</response>
-    /// <response code="400">If the provider is not supported.</response>
-    /// <response code="503">If the Vault or the provider did not answer; the provider should retry.</response>
+    /// <param name="providerName">The code of the provider that posts the event, for example <c>wompi</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The event was received; it was applied only if it could be trusted.</returns>
     [HttpPost("notify/{providerName}")]
     [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Notify(string providerName, CancellationToken cancellationToken)
     {
+        // El cuerpo se lee crudo porque la firma se calcula sobre él: no puede pasar por ningún deserializador.
         using var reader = new StreamReader(Request.Body);
 
         var body = await reader.ReadToEndAsync(cancellationToken);
@@ -128,16 +123,16 @@ public class PaymentController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// How a payment ended and why it did not go through, for the screen of the payer (pendings/622).
+    /// Gets how a payment ended
     /// </summary>
     /// <remarks>
-    /// Only a payment of the session's tenant or one the user started; another tenant's answers like one that does not
-    /// exist. It never asks the provider: <c>POST {id}/refresh</c> does.
+    /// For the screen that tells the payer why a payment did not go through: the status, the reason and what the bank
+    /// or the provider said. Only a payment of the tenant of the request or one the user started; any other is answered
+    /// as if it did not exist, with a 400. It never asks the provider; refresh the payment for that.
     /// </remarks>
-    /// <param name="id">Id of the payment.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The status, the reason it failed and what the bank or the provider said.</response>
-    /// <response code="400">If the payment does not exist or is not the user's to read.</response>
+    /// <param name="id">The identifier of the payment.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>How the payment ended.</returns>
     [HttpGet("{id:guid}/outcome")]
     [ProducesResponseType<PaymentOutcomeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetOutcome(Guid id, CancellationToken cancellationToken)
@@ -148,16 +143,18 @@ public class PaymentController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
-    /// How a payment stands, asking the provider first when it is still in progress.
+    /// Refreshes the status of a payment
     /// </summary>
     /// <remarks>
-    /// For the page the provider returns to: it never trusts what the provider appends to the URL and asks here.
+    /// For the page the provider returns the payer to: do not trust what the provider appends to that URL, ask here.
+    /// A payment still in progress is checked with the provider first, and it closes if the provider already has a final
+    /// answer; a closed payment is returned as it is. A payment that does not exist is rejected with a 400.
     /// </remarks>
-    /// <param name="id">Id of the payment.</param>
-    /// <param name="cancellationToken">Cancellation token for the operation.</param>
-    /// <response code="200">The status of the payment.</response>
-    /// <response code="400">If the payment does not exist.</response>
+    /// <param name="id">The identifier of the payment.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The status of the payment.</returns>
     [HttpPost("{id:guid}/refresh")]
+    [ProducesResponseType<PaymentStatusDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Refresh(Guid id, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new RefreshPaymentStatusCommand(id), cancellationToken);

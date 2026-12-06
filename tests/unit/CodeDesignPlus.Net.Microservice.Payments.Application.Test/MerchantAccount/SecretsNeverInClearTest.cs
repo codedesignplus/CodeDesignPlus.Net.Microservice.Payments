@@ -95,7 +95,7 @@ public class SecretsNeverInClearTest
         Validates(false);
 
         // Act
-        await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handler().Handle(Command(), CancellationToken.None));
+        await Assert.ThrowsAsync<CodeDesignPlusException>(async () => await Handler().Handle(Command(), CancellationToken.None));
 
         // Assert
         Assert.False(connectorLog.Lines.Count == 0 || Probes.Any(probe => connectorLog.Lines.Any(line => line.Contains(probe, StringComparison.Ordinal))), string.Join("\n", connectorLog.Lines));

@@ -2,9 +2,9 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.DataTransfe
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Queries.GetSavedCardById;
 
-public class GetSavedCardByIdQueryHandler(ISavedCardRepository repository, IMapper mapper, IUserContext user) : IRequestHandler<GetSavedCardByIdQuery, SavedCardDto>
+public class GetSavedCardByIdQueryHandler(ISavedCardRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetSavedCardByIdQuery, SavedCardDto>
 {
-    public async Task<SavedCardDto> Handle(GetSavedCardByIdQuery request, CancellationToken cancellationToken)
+    public async ValueTask<SavedCardDto> Handle(GetSavedCardByIdQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

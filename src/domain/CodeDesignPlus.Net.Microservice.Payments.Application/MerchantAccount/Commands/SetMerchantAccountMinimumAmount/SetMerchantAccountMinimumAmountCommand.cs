@@ -7,10 +7,10 @@ using Microsoft.Extensions.Options;
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.SetMerchantAccountMinimumAmount;
 
 /// <summary>
-/// Sets the smallest payment the tenant in session accepts online, or clears it (pendings/660).
+/// Sets the smallest payment the tenant in session accepts online, or clears it.
 /// </summary>
-/// <param name="MinimumAmount">The minimum in major units with its currency, as the user types it (rule 19); null to keep only the provider's.</param>
-public record SetMerchantAccountMinimumAmountCommand(MoneyInput? MinimumAmount) : IRequest<MerchantAccountDto>;
+/// <param name="MinimumAmount">The minimum in major units (pesos, not cents) with its currency, greater than 0 and not below the provider's; <c>null</c> to keep only the provider's minimum.</param>
+public record SetMerchantAccountMinimumAmountCommand(MoneyInput? MinimumAmount) : ICommand<MerchantAccountDto>;
 
 /// <summary>
 /// Validator of <see cref="SetMerchantAccountMinimumAmountCommand"/>.
@@ -31,7 +31,7 @@ public class Validator : AbstractValidator<SetMerchantAccountMinimumAmountComman
 /// Converts the minimum to minor units and keeps it on the account, checked against the provider's (error 373). The account
 /// must exist: it is born with the tenant.
 /// </summary>
-public class SetMerchantAccountMinimumAmountCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IOptions<PaymentProvidersOptions> options) : IRequestHandler<SetMerchantAccountMinimumAmountCommand, MerchantAccountDto>
+public class SetMerchantAccountMinimumAmountCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IOptions<PaymentProvidersOptions> options) : ICommandHandler<SetMerchantAccountMinimumAmountCommand, MerchantAccountDto>
 {
     /// <summary>
     /// Sets the minimum.
@@ -39,7 +39,7 @@ public class SetMerchantAccountMinimumAmountCommandHandler(IMerchantAccountRepos
     /// <param name="request">The minimum, or null to clear it.</param>
     /// <param name="cancellationToken">Token to monitor for cancellation requests.</param>
     /// <returns>The account with its minimums, without secrets.</returns>
-    public async Task<MerchantAccountDto> Handle(SetMerchantAccountMinimumAmountCommand request, CancellationToken cancellationToken)
+    public async ValueTask<MerchantAccountDto> Handle(SetMerchantAccountMinimumAmountCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
         ApplicationGuard.GuidIsEmpty(user.Tenant, Errors.TenantIsRequired);

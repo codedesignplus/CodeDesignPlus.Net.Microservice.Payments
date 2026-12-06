@@ -1,8 +1,8 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.PaymentMethod.Commands.CreatePaymentMethod;
 
-public class CreatePaymentMethodCommandHandler(IPaymentMethodRepository repository) : IRequestHandler<CreatePaymentMethodCommand>
+public class CreatePaymentMethodCommandHandler(IPaymentMethodRepository repository) : ICommandHandler<CreatePaymentMethodCommand>
 {
-    public async Task Handle(CreatePaymentMethodCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(CreatePaymentMethodCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -13,5 +13,7 @@ public class CreatePaymentMethodCommandHandler(IPaymentMethodRepository reposito
         var aggregate = PaymentMethodAggregate.Create(request.Id, request.Provider, request.Name, request.Code, request.Type, request.Comments);
 
         await repository.CreateAsync(aggregate, cancellationToken);
+
+        return Unit.Value;
     }
 }

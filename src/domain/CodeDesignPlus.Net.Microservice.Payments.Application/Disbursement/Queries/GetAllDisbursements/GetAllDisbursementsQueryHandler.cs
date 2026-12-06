@@ -3,9 +3,9 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.DataTran
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Queries.GetAllDisbursements;
 
-public class GetAllDisbursementsQueryHandler(IDisbursementRepository repository, IMapper mapper, IUserContext user) : IRequestHandler<GetAllDisbursementsQuery, Pagination<DisbursementDto>>
+public class GetAllDisbursementsQueryHandler(IDisbursementRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetAllDisbursementsQuery, Pagination<DisbursementDto>>
 {
-    public async Task<Pagination<DisbursementDto>> Handle(GetAllDisbursementsQuery request, CancellationToken cancellationToken)
+    public async ValueTask<Pagination<DisbursementDto>> Handle(GetAllDisbursementsQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

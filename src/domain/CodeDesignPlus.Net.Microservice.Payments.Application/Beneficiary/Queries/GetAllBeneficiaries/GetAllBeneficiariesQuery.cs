@@ -3,4 +3,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.DataTrans
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetAllBeneficiaries;
 
-public record GetAllBeneficiariesQuery(C.Criteria Criteria) : IRequest<Pagination<BeneficiaryDto>>;
+public record GetAllBeneficiariesQuery(C.Criteria Criteria) : IQuery<Pagination<BeneficiaryDto>>;

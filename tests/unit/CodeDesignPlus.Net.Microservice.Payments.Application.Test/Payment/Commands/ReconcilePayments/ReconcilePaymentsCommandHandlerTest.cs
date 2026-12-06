@@ -4,7 +4,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.Refr
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 using CodeDesignPlus.Net.ValueObjects.User;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 

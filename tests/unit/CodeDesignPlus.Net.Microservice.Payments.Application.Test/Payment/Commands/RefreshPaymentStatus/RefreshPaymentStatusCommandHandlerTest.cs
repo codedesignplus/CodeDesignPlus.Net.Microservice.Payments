@@ -7,7 +7,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.DomainEvents;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.ValueObjects.Financial;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -244,6 +244,6 @@ public class RefreshPaymentStatusCommandHandlerTest
 
         var handler = new RefreshPaymentStatusCommandHandler(repository.Object, Mock.Of<IUserContext>(), providers.Object, resolver.Object, health.Object, mediator.Object, pubsub.Object, options, Mock.Of<ILogger<RefreshPaymentStatusCommandHandler>>());
 
-        return handler.Handle(new RefreshPaymentStatusCommand(payment.Id), CancellationToken.None);
+        return handler.Handle(new RefreshPaymentStatusCommand(payment.Id), CancellationToken.None).AsTask();
     }
 }

@@ -7,7 +7,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Queries.Ge
 /// </summary>
 /// <param name="Id">Id of the payout.</param>
 /// <param name="Tenant">Tenant whose collection account pays it.</param>
-public record GetPayoutQuery(Guid Id, Guid Tenant) : IRequest<PayoutDto>;
+public record GetPayoutQuery(Guid Id, Guid Tenant) : IQuery<PayoutDto>;
 
 public class GetPayoutQueryValidator : AbstractValidator<GetPayoutQuery>
 {
@@ -18,9 +18,9 @@ public class GetPayoutQueryValidator : AbstractValidator<GetPayoutQuery>
     }
 }
 
-public class GetPayoutQueryHandler(IPayoutRepository repository) : IRequestHandler<GetPayoutQuery, PayoutDto>
+public class GetPayoutQueryHandler(IPayoutRepository repository) : IQueryHandler<GetPayoutQuery, PayoutDto>
 {
-    public async Task<PayoutDto> Handle(GetPayoutQuery request, CancellationToken cancellationToken)
+    public async ValueTask<PayoutDto> Handle(GetPayoutQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 

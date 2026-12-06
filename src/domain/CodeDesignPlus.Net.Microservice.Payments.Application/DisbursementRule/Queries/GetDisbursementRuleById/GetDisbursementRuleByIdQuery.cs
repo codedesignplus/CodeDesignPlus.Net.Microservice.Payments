@@ -2,4 +2,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Data
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.DisbursementRule.Queries.GetDisbursementRuleById;
 
-public record GetDisbursementRuleByIdQuery(Guid Id) : IRequest<DisbursementRuleDto>;
+public record GetDisbursementRuleByIdQuery(Guid Id) : IQuery<DisbursementRuleDto>;

@@ -8,7 +8,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Q
 /// The collection account of a tenant. A tenant without one is answered as waiting for its keys.
 /// </summary>
 /// <param name="Tenant">The tenant.</param>
-public record GetMerchantAccountQuery(Guid Tenant) : IRequest<MerchantAccountDto>;
+public record GetMerchantAccountQuery(Guid Tenant) : IQuery<MerchantAccountDto>;
 
 public class GetMerchantAccountQueryValidator : AbstractValidator<GetMerchantAccountQuery>
 {
@@ -27,9 +27,9 @@ public class GetMerchantAccountQueryValidator : AbstractValidator<GetMerchantAcc
 /// The country comes from the tenant context the security middleware loads from the tenant directory. A call without
 /// that tenant in its header (a worker over gRPC) loads it here from the same directory.
 /// </remarks>
-public class GetMerchantAccountQueryHandler(IMerchantAccountRepository repository, IUserContext user, Security.Abstractions.ITenant tenantContext, IOptions<PaymentProvidersOptions> options) : IRequestHandler<GetMerchantAccountQuery, MerchantAccountDto>
+public class GetMerchantAccountQueryHandler(IMerchantAccountRepository repository, IUserContext user, Security.Abstractions.ITenant tenantContext, IOptions<PaymentProvidersOptions> options) : IQueryHandler<GetMerchantAccountQuery, MerchantAccountDto>
 {
-    public async Task<MerchantAccountDto> Handle(GetMerchantAccountQuery request, CancellationToken cancellationToken)
+    public async ValueTask<MerchantAccountDto> Handle(GetMerchantAccountQuery request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
         ApplicationGuard.GuidIsEmpty(request.Tenant, Errors.TenantIsRequired);

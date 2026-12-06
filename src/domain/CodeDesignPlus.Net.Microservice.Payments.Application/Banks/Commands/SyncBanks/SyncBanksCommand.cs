@@ -1,7 +1,7 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Banks.Commands.SyncBanks;
 
 [DtoGenerator]
-public record SyncBanksCommand(IEnumerable<BanksDto> Banks) : IRequest;
+public record SyncBanksCommand(IEnumerable<BanksDto> Banks) : ICommand;
 
 public class Validator : AbstractValidator<SyncBanksCommand>
 {

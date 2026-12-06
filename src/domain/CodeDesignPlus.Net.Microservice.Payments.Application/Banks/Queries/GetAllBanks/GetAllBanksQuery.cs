@@ -1,4 +1,4 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Banks.Queries.GetAllBanks;
 
-public record GetAllBanksQuery() : IRequest<List<BanksDto>>;
+public record GetAllBanksQuery() : IQuery<List<BanksDto>>;
 

@@ -2,4 +2,4 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.DataTran
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Queries.GetDisbursementById;
 
-public record GetDisbursementByIdQuery(Guid Id) : IRequest<DisbursementDto>;
+public record GetDisbursementByIdQuery(Guid Id) : IQuery<DisbursementDto>;

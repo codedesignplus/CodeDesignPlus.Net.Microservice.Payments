@@ -10,7 +10,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.DomainEvents;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.ValueObjects.Financial;
-using MediatR;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -114,7 +114,7 @@ public class PaymentRaceTest
     {
         var handler = new UpdateStatusCommandHandler(store.Repository.Object, Mock.Of<IUserContext>(), pubsub.Object, Mock.Of<ILiveChannelGrpc>(), Mock.Of<IProviderFeeCalculator>());
 
-        return handler.Handle(new UpdateStatusCommand(payment.Id, PaymentStatus.Succeeded, new Dictionary<string, string?> { ["status"] = "APPROVED" }, "tx-665", Money.FromLong(119_000L, "COP"), "NEQUI"), CancellationToken.None);
+        return handler.Handle(new UpdateStatusCommand(payment.Id, PaymentStatus.Succeeded, new Dictionary<string, string?> { ["status"] = "APPROVED" }, "tx-665", Money.FromLong(119_000L, "COP"), "NEQUI"), CancellationToken.None).AsTask();
     }
 
     private Task<PaymentStatusDto> Refresh()
@@ -123,6 +123,6 @@ public class PaymentRaceTest
 
         var handler = new RefreshPaymentStatusCommandHandler(store.Repository.Object, Mock.Of<IUserContext>(), providers.Object, resolver.Object, Mock.Of<IMerchantAccountHealth>(), Mock.Of<IMediator>(), pubsub.Object, options, Mock.Of<ILogger<RefreshPaymentStatusCommandHandler>>());
 
-        return handler.Handle(new RefreshPaymentStatusCommand(payment.Id), CancellationToken.None);
+        return handler.Handle(new RefreshPaymentStatusCommand(payment.Id), CancellationToken.None).AsTask();
     }
 }

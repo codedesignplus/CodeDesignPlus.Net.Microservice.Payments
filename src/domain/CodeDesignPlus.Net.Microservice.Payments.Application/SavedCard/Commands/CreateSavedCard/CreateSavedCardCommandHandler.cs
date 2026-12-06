@@ -1,14 +1,14 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.SavedCard.Commands.CreateSavedCard;
 
-public class CreateSavedCardCommandHandler(ISavedCardRepository repository, IUserContext user, IPubSub pubSub) : IRequestHandler<CreateSavedCardCommand>
+public class CreateSavedCardCommandHandler(ISavedCardRepository repository, IUserContext user, IPubSub pubSub) : ICommandHandler<CreateSavedCardCommand>
 {
-    public async Task Handle(CreateSavedCardCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(CreateSavedCardCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
         // Ya guardado por un envío anterior del mismo formulario: el reintento termina bien sin repetir nada (pendings/589).
         if (await repository.ExistsAsync<SavedCardAggregate>(request.Id, cancellationToken))
-            return;
+            return Unit.Value;
 
         var aggregate = SavedCardAggregate.Create(
             request.Id,
@@ -24,8 +24,10 @@ public class CreateSavedCardCommandHandler(ISavedCardRepository repository, IUse
 
         // Dos envíos que llegan a la vez pasan los dos la comprobación de arriba; el segundo choca contra el id y no publica.
         if (!await repository.CreateIfAbsentAsync(aggregate, cancellationToken))
-            return;
+            return Unit.Value;
 
         await pubSub.PublishAsync(aggregate.GetAndClearEvents(), cancellationToken);
+
+        return Unit.Value;
     }
 }

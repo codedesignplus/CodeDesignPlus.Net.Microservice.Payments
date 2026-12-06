@@ -25,9 +25,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// transacción pendiente no se toca: esa transacción todavía puede aprobarse.
 /// </para>
 /// </remarks>
-public class RefreshPaymentStatusCommandHandler(IPaymentRepository repository, IUserContext user, IPaymentProviderFactory providers, IMerchantCredentialsResolver credentialsResolver, IMerchantAccountHealth health, IMediator mediator, IPubSub pubsub, IOptions<PaymentProvidersOptions> options, ILogger<RefreshPaymentStatusCommandHandler> logger) : IRequestHandler<RefreshPaymentStatusCommand, PaymentStatusDto>
+public class RefreshPaymentStatusCommandHandler(IPaymentRepository repository, IUserContext user, IPaymentProviderFactory providers, IMerchantCredentialsResolver credentialsResolver, IMerchantAccountHealth health, IMediator mediator, IPubSub pubsub, IOptions<PaymentProvidersOptions> options, ILogger<RefreshPaymentStatusCommandHandler> logger) : ICommandHandler<RefreshPaymentStatusCommand, PaymentStatusDto>
 {
-    public async Task<PaymentStatusDto> Handle(RefreshPaymentStatusCommand request, CancellationToken cancellationToken)
+    public async ValueTask<PaymentStatusDto> Handle(RefreshPaymentStatusCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
