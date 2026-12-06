@@ -15,3 +15,23 @@ Services/Payu/Options/PayuOptions.cs:9:    private readonly string[] CurrenciesS
 # El command recibe MoneyInput en unidad mayor (regla 19). La variable es del handler, que vive en el mismo
 # archivo: guarda el resultado de convertirlo con los decimales de la moneda, que es justo lo que pide la regla.
 SetMerchantAccountMinimumAmountCommand.cs:53:        Money? minimum = null;
+
+# ─── El mínimo y la tarifa que publica Wompi ────────────────────────────────────
+#
+# PaymentProviders:MinimumAmounts es la tabla de mínimos del proveedor, indexada por proveedor y por moneda: el pago
+# busca su fila con la moneda del propio importe (InitiatePayment, request.Total.Currency), nunca elige una. «COP»
+# aquí es la clave de la fila de Wompi ($1.500, «El monto mínimo de una transacción es $1,500»), no la moneda de
+# ninguna copropiedad; una moneda sin fila no tiene mínimo de proveedor.
+#
+# PaymentProviders:DefaultFees:Wompi es la tarifa que cobra Wompi (2,65 % + $700 + IVA, docs/wompi). La moneda va
+# pegada al cargo fijo porque es la denominación del precio del tercero: 70000 son $700 pesos. Tomarla del tenant
+# convertiría esos $700 en 700 de otra divisa sin un error. ProviderFeeRate.Apply ya devuelve null si el cobro no
+# está en esa moneda, y la comisión queda «no conocida» en el log en vez de calcularse mal.
+#
+# Si Wompi cambia su mínimo o su tarifa, estas líneas cambian con el valor.
+CodeDesignPlus.Net.Microservice.Payments.AsyncWorker/appsettings.json:141:        "COP": 150000
+CodeDesignPlus.Net.Microservice.Payments.AsyncWorker/appsettings.json:149:          "Currency": "COP",
+CodeDesignPlus.Net.Microservice.Payments.gRpc/appsettings.json:129:        "COP": 150000
+CodeDesignPlus.Net.Microservice.Payments.gRpc/appsettings.json:137:          "Currency": "COP",
+CodeDesignPlus.Net.Microservice.Payments.Rest/appsettings.json:144:        "COP": 150000
+CodeDesignPlus.Net.Microservice.Payments.Rest/appsettings.json:152:          "Currency": "COP",
