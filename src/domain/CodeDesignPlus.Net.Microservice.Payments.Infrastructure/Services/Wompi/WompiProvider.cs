@@ -346,6 +346,14 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
         return new ProviderTransactionBreakdown(converted[0], converted[1], converted[2], converted[3]);
     }
 
+    /// <summary>
+    /// The day of an instant for the date filters of the Wompi API (<c>from_date</c>, <c>until_date</c>), which take a day
+    /// with no zone while every timestamp it returns is in UTC.
+    /// </summary>
+    /// <remarks>
+    /// UTC on purpose, not as a fallback for the tenant zone (Kappali pendings/793): it is the contract of a third party,
+    /// not a calendar day of the tenant.
+    /// </remarks>
     private static LocalDate UtcDay(Instant instant) => instant.InUtc().Date;
 
     private static Instant? ParseInstant(string? text) => DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
