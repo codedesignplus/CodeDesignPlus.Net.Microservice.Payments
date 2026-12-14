@@ -29,7 +29,6 @@ For a new developer: think of Payments as the "cashier booth." Any service that 
 | Payer | The person making the payment (may differ from the buyer). If not provided, defaults to the buyer's data. |
 | Tokenization | The process of securely storing credit card details with the provider and receiving a reusable token for future transactions, avoiding PCI scope in the application. |
 | Bank | An entity in the PSE bank directory. Users select their bank during PSE payment flow to be redirected to the correct online banking portal. |
-| DateCards | Reference data for credit card expiration date validation (valid month/year combinations). |
 | FinancialNetwork | A value object capturing the raw response codes from the financial network: payment network response code, error message, traceability code, authorization code, and response code. |
 | TransactionId | The unique identifier assigned by the external payment provider to track the transaction on their side. |
 
@@ -310,14 +309,6 @@ Read-only bank directory for PSE bank transfer flow. Users select their bank bef
 | Method | Path | Description | Auth |
 | --- | --- | --- | --- |
 | GET | `/api/Bank` | List all active banks available for PSE transfers | Anonymous |
-
-### Date Cards
-
-Reference data for credit card expiration validation.
-
-| Method | Path | Description | Auth |
-| --- | --- | --- | --- |
-| GET | `/api/DateCards` | List valid expiration date combinations (month/year) | Anonymous |
 
 ### gRPC
 
