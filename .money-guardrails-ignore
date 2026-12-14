@@ -38,3 +38,18 @@ CodeDesignPlus.Net.Microservice.Payments.gRpc/appsettings.json:129:        "COP"
 CodeDesignPlus.Net.Microservice.Payments.gRpc/appsettings.json:137:          "Currency": "COP",
 CodeDesignPlus.Net.Microservice.Payments.Rest/appsettings.json:144:        "COP": 150000
 CodeDesignPlus.Net.Microservice.Payments.Rest/appsettings.json:152:          "Currency": "COP",
+
+# ─── Días UTC que pide la API de Wompi ──────────────────────────────────────────
+#
+# Los filtros from_date y until_date de Wompi reciben un día sin zona, y todas las fechas que devuelve están en UTC. El
+# día de un instante en UTC es aquí el contrato del tercero, no el calendario de una copropiedad ni un respaldo de su
+# zona (Kappali pendings/793). Si Wompi cambia la zona de sus filtros, esta línea cambia con ella.
+Wompi/WompiProvider.cs:357:    private static LocalDate UtcDay(Instant instant) => instant.InUtc().Date;
+
+# ─── Meses de vencimiento de una tarjeta ────────────────────────────────────────
+#
+# GetDateCards es anónimo ([AllowAnonymous]): se pensó para la compra de una licencia, antes de que exista la
+# copropiedad, así que no hay calendario de copropiedad del que leer el mes. Hoy el frontend no lo llama (la tarjeta la
+# captura el widget de Wompi). Queda declarado mientras el usuario decide si se retira (Kappali pendings/793); si se
+# conserva, el mes debería salir de la zona de quien compra. Al retirarlo, se borra esta línea.
+GetDateCards/GetDateCardsQueryHandler.cs:9:        var now = SystemClock.Instance.GetCurrentInstant().InUtc().ToDateTimeUtc();
