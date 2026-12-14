@@ -29,6 +29,7 @@
     "361": "La clé du compte d'encaissement n'est pas reconnue par la passerelle.",
     "362": "Le montant ne peut pas être exprimé en centimes de sa devise.",
     "363": "Le contexte du Vault qui chiffre les clés des comptes d'encaissement n'est pas configuré.",
-    "364": "Nous n'avons pas pu lire les clés du compte d'encaissement pour le moment ; réessayez dans quelques minutes."
+    "364": "Nous n'avons pas pu lire les clés du compte d'encaissement pour le moment ; réessayez dans quelques minutes.",
+    "378": "La passerelle n'a pas indiqué ce qu'elle a retenu d'une transaction virée ; le virement sera relu au prochain passage."
   }
 }

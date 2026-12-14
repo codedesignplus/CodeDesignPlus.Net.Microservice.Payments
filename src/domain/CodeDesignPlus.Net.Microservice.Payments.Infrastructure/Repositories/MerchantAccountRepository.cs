@@ -10,4 +10,13 @@ public class MerchantAccountRepository(IServiceProvider serviceProvider, IOption
 
         return await GetCollection<MerchantAccountAggregate>().Find(filter).FirstOrDefaultAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<List<MerchantAccountAggregate>> GetActiveAsync(CancellationToken cancellationToken)
+    {
+        var filter = Builders<MerchantAccountAggregate>.Filter.Eq(x => x.Status, MerchantAccountStatus.Active)
+            & Builders<MerchantAccountAggregate>.Filter.Eq(x => x.IsActive, true);
+
+        return await GetCollection<MerchantAccountAggregate>().Find(filter).ToListAsync(cancellationToken);
+    }
 }

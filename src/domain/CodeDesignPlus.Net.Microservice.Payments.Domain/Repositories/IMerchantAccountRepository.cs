@@ -12,4 +12,11 @@ public interface IMerchantAccountRepository : IRepositoryBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The tenant's account, or null.</returns>
     Task<MerchantAccountAggregate?> GetByTenantAsync(Guid tenant, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The connected accounts of every tenant, the ones the provider pays out (Kappali pendings/755).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts in <see cref="MerchantAccountStatus.Active"/>.</returns>
+    Task<List<MerchantAccountAggregate>> GetActiveAsync(CancellationToken cancellationToken);
 }

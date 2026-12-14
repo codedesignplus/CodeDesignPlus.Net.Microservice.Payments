@@ -238,4 +238,9 @@ public class Errors : IErrorCodes
     // Minimum of the collection account (pendings/660)
     public static readonly Error MinimumAmountBelowProviderMinimum = new("373");
     public static readonly Error MinimumAmountMustBePositive = new("374");
+
+    // Settlements paid out by the provider (Kappali pendings/755)
+    public static readonly Error SettlementProviderIsRequired = new("375");
+    public static readonly Error SettlementProviderIdIsRequired = new("376");
+    public static readonly Error SettlementWithoutPayments = new("377");
 }

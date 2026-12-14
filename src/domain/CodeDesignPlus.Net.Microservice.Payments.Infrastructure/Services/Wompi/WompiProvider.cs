@@ -10,15 +10,15 @@ using AppErrors = CodeDesignPlus.Net.Microservice.Payments.Application.Errors;
 namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Wompi;
 
 /// <summary>
-/// Wompi (Colombia): collects through its hosted page (Web Checkout), validates the keys a tenant connects and pays
-/// third parties through «Pagos a terceros».
+/// Wompi (Colombia): collects through its hosted page (Web Checkout), validates the keys a tenant connects, pays
+/// third parties through «Pagos a terceros» and tells the settlements it paid out to the merchant's bank.
 /// </summary>
 /// <remarks>
 /// Wompi counts money in cents of the currency, whatever the currency's own minor unit is, while this service keeps
 /// money in the minor unit that ms-locations declares for the currency. Every amount crosses that boundary here and
 /// nowhere else.
 /// </remarks>
-public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrpc, IOptions<WompiOptions> options, ILogger<WompiProvider> logger) : ICollectProvider, IMerchantCredentialsProvider, IPayoutProvider, IRefundProvider
+public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrpc, IOptions<WompiOptions> options, ILogger<WompiProvider> logger) : ICollectProvider, IMerchantCredentialsProvider, IPayoutProvider, IRefundProvider, ISettlementProvider
 {
     /// <summary>
     /// The code this provider is routed and stored with.
@@ -235,6 +235,126 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
         var banks = await client.GetBanksAsync(credentials, cancellationToken);
 
         return [.. banks.Where(x => !string.IsNullOrWhiteSpace(x.Id)).Select(x => new PayoutBank(x.Id!, x.Name ?? x.Id!))];
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Reads <c>GET /disbursements</c>, which Wompi does not document (seen in production on 14-dec-2026, Kappali
+    /// pendings/755). Only <c>APPROVED</c> is paid; its <c>updated_at</c> is when it was paid out (settlement 3942470 was
+    /// created on 30-oct and approved on 11-dec, when the bank account was activated).
+    /// </remarks>
+    public async Task<IReadOnlyList<ProviderSettlement>> GetSettlementsAsync(MerchantCredentials credentials, Instant from, Instant until, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+
+        var disbursements = await client.GetDisbursementsAsync(credentials.Secrets.PrivateKey, UtcDay(from), UtcDay(until), cancellationToken);
+
+        var settlements = new List<ProviderSettlement>();
+
+        foreach (var disbursement in disbursements)
+        {
+            var createdAt = ParseInstant(disbursement.CreatedAt);
+            var updatedAt = ParseInstant(disbursement.UpdatedAt) ?? createdAt;
+
+            if (createdAt is null || updatedAt is null)
+            {
+                logger.LogWarning("Wompi listed settlement {Settlement} without readable dates; it is left for the next run.", disbursement.Id);
+
+                continue;
+            }
+
+            settlements.Add(new ProviderSettlement(disbursement.Id.ToString(CultureInfo.InvariantCulture), disbursement.Status == "APPROVED", createdAt.Value, updatedAt.Value, disbursement.BankAccountType, LastFour(disbursement.BankAccountNumber)));
+        }
+
+        return settlements;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The list of transactions names the settlement each went out in (<c>disbursement.id</c>) and the whole amount of that
+    /// settlement; the settlement itself does not say its currency, so it is the one of its transactions. They are looked for
+    /// from <see cref="WompiOptions.SettlementTransactionsLookback"/> before the settlement was created.
+    /// </remarks>
+    public async Task<ProviderSettlementContent?> GetContentAsync(MerchantCredentials credentials, ProviderSettlement settlement, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+        ArgumentNullException.ThrowIfNull(settlement);
+
+        var from = settlement.CreatedAt.Minus(Duration.FromTimeSpan(options.Value.SettlementTransactionsLookback));
+        var until = settlement.CreatedAt.Plus(Duration.FromDays(1));
+
+        var transactions = (await client.GetTransactionsAsync(credentials.Secrets.PrivateKey, UtcDay(from), UtcDay(until), cancellationToken))
+            .Where(x => x.Disbursement is not null && x.Disbursement.Id.ToString(CultureInfo.InvariantCulture) == settlement.Id && !string.IsNullOrWhiteSpace(x.Id))
+            .ToList();
+
+        var currency = transactions.Select(x => x.Currency).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+
+        if (transactions.Count == 0 || currency is null)
+        {
+            return null;
+        }
+
+        var amount = await FromCentsAsync(transactions[0].Disbursement!.AmountInCents, currency, cancellationToken);
+
+        InfrastructureGuard.IsNull(amount, Errors.AmountCannotBeExpressedInCents);
+
+        return new ProviderSettlementContent(amount!, [.. transactions.Select(x => new ProviderSettledTransaction(x.Id!, x.Reference))]);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// From the <c>entries</c> of <c>GET /transactions/{id}</c> (not documented): <c>PAYMENT</c> is the gross,
+    /// <c>TRANSACTION_FEE</c> and <c>TRANSACTION_FEE_VAT</c> come negative, and the net is what they add up to. The real PSE
+    /// of 29-oct-2026 gave 1.000.000, −96.500 and −18.335 cents: 885.165 paid out. Without entries the breakdown is not
+    /// guessed: the run fails for that settlement and tries again the next day.
+    /// </remarks>
+    public async Task<ProviderTransactionBreakdown> GetBreakdownAsync(MerchantCredentials credentials, string transactionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+
+        var transaction = await client.GetTransactionAsync(credentials.Secrets.PrivateKey, transactionId, cancellationToken);
+
+        InfrastructureGuard.IsTrue(transaction.Entries is null || transaction.Entries.Count == 0 || string.IsNullOrWhiteSpace(transaction.Currency), Errors.SettlementBreakdownIsMissing);
+
+        var entries = transaction.Entries!;
+        var currency = transaction.Currency!;
+
+        var gross = entries.Where(x => x.Concept == "PAYMENT").Sum(x => x.AmountInCents);
+        var fee = -entries.Where(x => x.Concept == "TRANSACTION_FEE").Sum(x => x.AmountInCents);
+        var feeTax = -entries.Where(x => x.Concept == "TRANSACTION_FEE_VAT").Sum(x => x.AmountInCents);
+        var net = entries.Sum(x => x.AmountInCents);
+
+        var amounts = new[] { gross, fee, feeTax, net };
+        var converted = new List<Money>();
+
+        foreach (var cents in amounts)
+        {
+            var money = await FromCentsAsync(cents, currency, cancellationToken);
+
+            InfrastructureGuard.IsNull(money, Errors.AmountCannotBeExpressedInCents);
+
+            converted.Add(money!);
+        }
+
+        return new ProviderTransactionBreakdown(converted[0], converted[1], converted[2], converted[3]);
+    }
+
+    private static LocalDate UtcDay(Instant instant) => instant.InUtc().Date;
+
+    private static Instant? ParseInstant(string? text) => DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+        ? Instant.FromDateTimeOffset(parsed)
+        : null;
+
+    private static string? LastFour(string? accountNumber)
+    {
+        var digits = accountNumber?.Trim();
+
+        if (string.IsNullOrEmpty(digits))
+        {
+            return null;
+        }
+
+        return digits.Length <= 4 ? digits : digits[^4..];
     }
 
     private void AddCustomerData(Dictionary<string, string?> parameters, Net.ValueObjects.User.Buyer buyer)

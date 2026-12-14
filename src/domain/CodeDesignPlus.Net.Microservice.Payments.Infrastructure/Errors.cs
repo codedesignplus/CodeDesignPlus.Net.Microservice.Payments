@@ -54,4 +54,7 @@ public class Errors : IErrorCodes
 
     // Vault unavailable (pendings/660)
     public static readonly Error MerchantSecretsVaultIsUnavailable = new("364");
+
+    // Settlements of the provider (Kappali pendings/755)
+    public static readonly Error SettlementBreakdownIsMissing = new("378");
 }

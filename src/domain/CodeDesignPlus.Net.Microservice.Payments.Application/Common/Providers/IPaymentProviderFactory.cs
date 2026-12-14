@@ -35,4 +35,11 @@ public interface IPaymentProviderFactory
     /// <param name="provider">The provider code.</param>
     /// <returns>The adapter that reads refund events of that provider, or null when it has none.</returns>
     IRefundProvider? FindRefunds(string provider);
+
+    /// <summary>
+    /// The capability that tells the settlements a provider paid out, which not every provider has (Kappali pendings/755).
+    /// </summary>
+    /// <param name="provider">The provider code.</param>
+    /// <returns>The adapter that reads the settlements of that provider, or null when it has none.</returns>
+    ISettlementProvider? FindSettlements(string provider);
 }

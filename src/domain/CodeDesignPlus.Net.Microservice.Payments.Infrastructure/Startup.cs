@@ -39,6 +39,7 @@ public class Startup : IStartup
         services.AddSingleton<IMerchantCredentialsProvider>(x => x.GetRequiredService<WompiProvider>());
         services.AddSingleton<IPayoutProvider>(x => x.GetRequiredService<WompiProvider>());
         services.AddSingleton<IRefundProvider>(x => x.GetRequiredService<WompiProvider>());
+        services.AddSingleton<ISettlementProvider>(x => x.GetRequiredService<WompiProvider>());
         services.AddSingleton<IPlatformMerchantAccount, WompiPlatformAccount>();
 
         services.AddSingleton<IPaymentProviderFactory, PaymentProviderFactory>();

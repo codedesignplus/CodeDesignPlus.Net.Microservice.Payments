@@ -82,6 +82,13 @@ public class PaymentProvidersOptions : IValidatableObject
     public int ReconciliationBatchSize { get; set; } = 200;
 
     /// <summary>
+    /// How far back the settlement run looks for settlements the providers created (Kappali pendings/755). A settlement can
+    /// stay in process for weeks before the provider pays it out (Wompi's 3942470 was created on 30-oct-2026 and paid on
+    /// 11-dec, when the bank account was activated), and it is recorded only once paid: the window has to cover that wait.
+    /// </summary>
+    public TimeSpan SettlementLookback { get; set; } = TimeSpan.FromDays(90);
+
+    /// <summary>
     /// The rates each provider charges by default, by provider code. A tenant that has not set its own rates on its
     /// collection account pays these; the platform's account always does.
     /// </summary>

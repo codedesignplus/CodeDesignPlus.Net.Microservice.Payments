@@ -174,8 +174,12 @@
     "367": "A tarifa geral do provedor é obrigatória.",
     "368": "Cada tarifa por meio de pagamento precisa do seu meio de pagamento.",
     "369": "O identificador do reembolso é obrigatório.",
-    "370": "Só é possível reembolsar um pagamento aprovado.",
+    "370": "Só é possível reembolsar um pagamento aprovado."
+,
     "373": "O mínimo para pagar on-line não pode ser menor que o mínimo aceito pelo gateway.",
-    "374": "O mínimo para pagar on-line deve ser maior que zero."
+    "374": "O mínimo para pagar on-line deve ser maior que zero.",
+    "375": "O provedor do repasse é obrigatório.",
+    "376": "O identificador do repasse no provedor é obrigatório.",
+    "377": "Um repasse só é registrado com pelo menos um pagamento deste serviço."
   }
 }

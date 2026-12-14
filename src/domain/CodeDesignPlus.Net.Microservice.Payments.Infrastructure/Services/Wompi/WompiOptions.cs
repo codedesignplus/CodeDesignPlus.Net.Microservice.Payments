@@ -67,6 +67,19 @@ public class WompiOptions : IValidatableObject
     public TimeSpan CheckoutRetryWindow { get; set; } = TimeSpan.FromMinutes(3);
 
     /// <summary>
+    /// How far before a settlement was created its transactions are looked for (Kappali pendings/755). With the automatic
+    /// payout turned off, Wompi pays out on its own only what stayed 180 days in the account, so the window has to reach
+    /// further back than that.
+    /// </summary>
+    public TimeSpan SettlementTransactionsLookback { get; set; } = TimeSpan.FromDays(200);
+
+    /// <summary>
+    /// How many items a page of Wompi's lists asks for. The run follows <c>meta.total_results</c>, so a smaller page that
+    /// Wompi imposes is still read whole.
+    /// </summary>
+    public int ListPageSize { get; set; } = 50;
+
+    /// <summary>
     /// Timeouts, retries and circuit breaker of the calls to Wompi.
     /// </summary>
     public ResilienceOptions Resilience { get; set; } = new();

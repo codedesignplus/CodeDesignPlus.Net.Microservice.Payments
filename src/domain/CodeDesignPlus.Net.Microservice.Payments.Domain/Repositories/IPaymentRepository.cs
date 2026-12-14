@@ -50,4 +50,13 @@ public interface IPaymentRepository : IRepositoryBase
     /// <param name="cancellationToken">Token de cancelacion.</param>
     /// <returns>The payment, or null when no payment of that provider has that transaction.</returns>
     Task<PaymentAggregate?> FindByProviderTransactionAsync(string provider, string providerTransactionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The payments with the given ids, whatever their tenant: the settlement run reads the references a provider paid out
+    /// and keeps the ones that are the tenant's (Kappali pendings/755).
+    /// </summary>
+    /// <param name="ids">The ids of the payments.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The payments found; an id that is not a payment of this service is left out.</returns>
+    Task<List<PaymentAggregate>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 }

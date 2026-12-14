@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using CodeDesignPlus.Net.Exceptions;
@@ -55,6 +56,36 @@ public interface IWompiClient
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The banks.</returns>
     Task<IReadOnlyList<WompiBank>> GetBanksAsync(MerchantCredentials credentials, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The settlements of the merchant created between two days, every page (<c>GET /disbursements</c>, not documented;
+    /// Kappali pendings/755).
+    /// </summary>
+    /// <param name="privateKey">The merchant's private key.</param>
+    /// <param name="from">First day, in UTC.</param>
+    /// <param name="until">Last day, in UTC.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The settlements.</returns>
+    Task<IReadOnlyList<WompiDisbursement>> GetDisbursementsAsync(string privateKey, LocalDate from, LocalDate until, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The transactions of the merchant created between two days, every page, with the settlement each went out in.
+    /// </summary>
+    /// <param name="privateKey">The merchant's private key.</param>
+    /// <param name="from">First day, in UTC.</param>
+    /// <param name="until">Last day, in UTC.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The transactions.</returns>
+    Task<IReadOnlyList<WompiTransaction>> GetTransactionsAsync(string privateKey, LocalDate from, LocalDate until, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One transaction with what it left in the merchant's account (its <c>entries</c>).
+    /// </summary>
+    /// <param name="privateKey">The merchant's private key.</param>
+    /// <param name="transactionId">Id of the transaction at Wompi.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The transaction.</returns>
+    Task<WompiTransaction> GetTransactionAsync(string privateKey, string transactionId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -193,6 +224,81 @@ public sealed class WompiClient(IHttpClientFactory httpClientFactory, IOptions<W
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
         return JsonSerializer.Deserialize<WompiResponse<List<WompiBank>>>(body)?.Data ?? [];
+    }
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<WompiDisbursement>> GetDisbursementsAsync(string privateKey, LocalDate from, LocalDate until, CancellationToken cancellationToken)
+        => GetAllPagesAsync<WompiDisbursement>(privateKey, "disbursements", from, until, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<WompiTransaction>> GetTransactionsAsync(string privateKey, LocalDate from, LocalDate until, CancellationToken cancellationToken)
+        => GetAllPagesAsync<WompiTransaction>(privateKey, "transactions", from, until, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<WompiTransaction> GetTransactionAsync(string privateKey, string transactionId, CancellationToken cancellationToken)
+    {
+        var environment = WompiKeys.EnvironmentOf(privateKey);
+
+        InfrastructureGuard.IsNull(environment, Errors.PaymentProviderKeyIsNotRecognized);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, Collect(environment!.Value, $"transactions/{Uri.EscapeDataString(transactionId)}"));
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", privateKey);
+
+        using var response = await SendAsync(request, cancellationToken);
+
+        await EnsureAvailableAsync(response, cancellationToken);
+        EnsureKeysAccepted(response);
+
+        InfrastructureGuard.IsFalse(response.IsSuccessStatusCode, Errors.PaymentGatewayRejectedTheRequest);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        var transaction = JsonSerializer.Deserialize<WompiResponse<WompiTransaction>>(body)?.Data;
+
+        InfrastructureGuard.IsNull(transaction, Errors.PaymentGatewayRejectedTheRequest);
+
+        return transaction!;
+    }
+
+    /// <summary>
+    /// Reads a list of Wompi page by page until it has as many items as <c>meta.total_results</c> says, or a page comes empty.
+    /// </summary>
+    private async Task<IReadOnlyList<T>> GetAllPagesAsync<T>(string privateKey, string path, LocalDate from, LocalDate until, CancellationToken cancellationToken)
+    {
+        var environment = WompiKeys.EnvironmentOf(privateKey);
+
+        InfrastructureGuard.IsNull(environment, Errors.PaymentProviderKeyIsNotRecognized);
+
+        var items = new List<T>();
+        var fromText = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var untilText = until.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        for (var page = 1; ; page++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, Collect(environment!.Value, $"{path}?from_date={fromText}&until_date={untilText}&page={page}&page_size={options.Value.ListPageSize}"));
+
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", privateKey);
+
+            using var response = await SendAsync(request, cancellationToken);
+
+            await EnsureAvailableAsync(response, cancellationToken);
+            EnsureKeysAccepted(response);
+
+            InfrastructureGuard.IsFalse(response.IsSuccessStatusCode, Errors.PaymentGatewayRejectedTheRequest);
+
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            var result = JsonSerializer.Deserialize<WompiPage<T>>(body);
+            var data = result?.Data ?? [];
+
+            items.AddRange(data);
+
+            if (data.Count == 0 || items.Count >= (result?.Meta?.TotalResults ?? 0))
+            {
+                return items;
+            }
+        }
     }
 
     private Uri Collect(MerchantAccountEnvironment environment, string path)

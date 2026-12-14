@@ -164,6 +164,143 @@ public sealed class WompiTransaction
     /// </summary>
     [JsonProperty("finalized_at")]
     public string? FinalizedAt { get; set; }
+
+    /// <summary>
+    /// The settlement that paid the transaction out to the merchant's bank, once there is one. Not in Wompi's documentation:
+    /// seen in production on 14-dec-2026 (Kappali pendings/755).
+    /// </summary>
+    [JsonProperty("disbursement")]
+    public WompiTransactionDisbursement? Disbursement { get; set; }
+
+    /// <summary>
+    /// What the transaction left in the merchant's account: the payment and, negative, the commission and its tax. Only
+    /// <c>GET /transactions/{id}</c> brings them, not the list. Not in Wompi's documentation (Kappali pendings/755).
+    /// </summary>
+    [JsonProperty("entries")]
+    public List<WompiEntry>? Entries { get; set; }
+}
+
+/// <summary>
+/// The settlement a transaction went out in, as the transaction names it.
+/// </summary>
+public sealed class WompiTransactionDisbursement
+{
+    /// <summary>
+    /// Id of the settlement.
+    /// </summary>
+    [JsonProperty("id")]
+    public long Id { get; set; }
+
+    /// <summary>
+    /// What the whole settlement transferred, in cents.
+    /// </summary>
+    [JsonProperty("amount_in_cents")]
+    public long AmountInCents { get; set; }
+
+    /// <summary>
+    /// Its status; APPROVED once paid out.
+    /// </summary>
+    [JsonProperty("status")]
+    public string? Status { get; set; }
+}
+
+/// <summary>
+/// One movement a transaction left in the merchant's account.
+/// </summary>
+public sealed class WompiEntry
+{
+    /// <summary>
+    /// Concept of the movement: PAYMENT, TRANSACTION_FEE or TRANSACTION_FEE_VAT.
+    /// </summary>
+    [JsonProperty("concept")]
+    public string? Concept { get; set; }
+
+    /// <summary>
+    /// Amount in cents; negative for what Wompi keeps.
+    /// </summary>
+    [JsonProperty("amount_in_cents")]
+    public long AmountInCents { get; set; }
+}
+
+/// <summary>
+/// A settlement (Wompi calls it disbursement) of the merchant's account to its bank, as <c>GET /disbursements</c> lists it. The
+/// endpoint is not in Wompi's documentation: seen in production on 14-dec-2026 (Kappali pendings/755).
+/// </summary>
+public sealed class WompiDisbursement
+{
+    /// <summary>
+    /// Id of the settlement.
+    /// </summary>
+    [JsonProperty("id")]
+    public long Id { get; set; }
+
+    /// <summary>
+    /// What it transferred, in cents. Wompi does not say the currency: it is the one of its transactions.
+    /// </summary>
+    [JsonProperty("amount_in_cents")]
+    public long AmountInCents { get; set; }
+
+    /// <summary>
+    /// Its status; APPROVED once paid out.
+    /// </summary>
+    [JsonProperty("status")]
+    public string? Status { get; set; }
+
+    /// <summary>
+    /// Type of the receiving bank account (SAVINGS, CHECKING).
+    /// </summary>
+    [JsonProperty("bank_account_type")]
+    public string? BankAccountType { get; set; }
+
+    /// <summary>
+    /// Number of the receiving bank account. Never stored nor logged whole: only its last four digits leave the adapter.
+    /// </summary>
+    [JsonProperty("bank_account_number")]
+    [NotLogged]
+    public string? BankAccountNumber { get; set; }
+
+    /// <summary>
+    /// When Wompi created it.
+    /// </summary>
+    [JsonProperty("created_at")]
+    public string? CreatedAt { get; set; }
+
+    /// <summary>
+    /// When it last changed: for an approved one, when it was paid out.
+    /// </summary>
+    [JsonProperty("updated_at")]
+    public string? UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// A page of one of Wompi's lists.
+/// </summary>
+/// <typeparam name="T">The type of the items.</typeparam>
+public sealed class WompiPage<T>
+{
+    /// <summary>
+    /// The items of the page.
+    /// </summary>
+    [JsonProperty("data")]
+    public List<T>? Data { get; set; }
+
+    /// <summary>
+    /// Where the page is in the list.
+    /// </summary>
+    [JsonProperty("meta")]
+    public WompiPageMeta? Meta { get; set; }
+}
+
+/// <summary>
+/// Where a page is in a list.
+/// </summary>
+public sealed class WompiPageMeta
+{
+    /// <summary>
+    /// How many items the whole list has.
+    /// </summary>
+    [JsonProperty("total_results")]
+    public int TotalResults { get; set; }
 }
 
 /// <summary>

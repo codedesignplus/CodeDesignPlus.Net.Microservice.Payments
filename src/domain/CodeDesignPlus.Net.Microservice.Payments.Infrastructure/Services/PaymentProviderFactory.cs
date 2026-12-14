@@ -8,7 +8,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services;
 /// Finds a provider's adapter by its code among the registered ones. Adding a provider is registering its adapter;
 /// nothing here changes.
 /// </summary>
-public sealed class PaymentProviderFactory(IEnumerable<ICollectProvider> collectProviders, IEnumerable<IMerchantCredentialsProvider> credentialsProviders, IEnumerable<IPayoutProvider> payoutProviders, IEnumerable<IRefundProvider> refundProviders) : IPaymentProviderFactory
+public sealed class PaymentProviderFactory(IEnumerable<ICollectProvider> collectProviders, IEnumerable<IMerchantCredentialsProvider> credentialsProviders, IEnumerable<IPayoutProvider> payoutProviders, IEnumerable<IRefundProvider> refundProviders, IEnumerable<ISettlementProvider> settlementProviders) : IPaymentProviderFactory
 {
     /// <inheritdoc/>
     public ICollectProvider GetCollect(string provider) => Find(collectProviders, provider, AppErrors.PaymentProviderNotSupported);
@@ -21,6 +21,9 @@ public sealed class PaymentProviderFactory(IEnumerable<ICollectProvider> collect
 
     /// <inheritdoc/>
     public IRefundProvider? FindRefunds(string provider) => refundProviders.FirstOrDefault(x => string.Equals(x.Code, provider, StringComparison.OrdinalIgnoreCase));
+
+    /// <inheritdoc/>
+    public ISettlementProvider? FindSettlements(string provider) => settlementProviders.FirstOrDefault(x => string.Equals(x.Code, provider, StringComparison.OrdinalIgnoreCase));
 
     private static T Find<T>(IEnumerable<T> providers, string provider, Error error) where T : IPaymentProvider
     {

@@ -29,6 +29,7 @@
     "361": "A chave da conta de recebimento não é reconhecida pelo gateway.",
     "362": "O valor não pode ser expresso em centavos da sua moeda.",
     "363": "O contexto do Vault que criptografa as chaves das contas de recebimento não está configurado.",
-    "364": "Não conseguimos ler as chaves da conta de recebimento neste momento; tente novamente em alguns minutos."
+    "364": "Não conseguimos ler as chaves da conta de recebimento neste momento; tente novamente em alguns minutos.",
+    "378": "O gateway não informou quanto reteve de uma transação repassada; o repasse será lido novamente na próxima execução."
   }
 }

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace CodeDesignPlus.Net.Microservice.Payments.AsyncWorker.Consumers;
 
 /// <summary>
-/// Al purgarse una copropiedad, borra sus pagos, sus dispersiones, sus pagos a terceros y su cuenta de recaudo, que se
+/// Al purgarse una copropiedad, borra sus pagos, sus dispersiones, sus pagos a terceros, los giros de la pasarela a su banco y su cuenta de recaudo, que se
 /// lleva consigo el cifrado de sus llaves.
 /// </summary>
 /// <remarks>
@@ -32,13 +32,14 @@ public class PurgeTenantDataHandler(IPaymentRepository repository, IMerchantSecr
         var disbursements = await repository.DeleteByTenantAsync<DisbursementAggregate>(tenant, token);
         var rules = await repository.DeleteByTenantAsync<DisbursementRuleAggregate>(tenant, token);
         var payouts = await repository.DeleteByTenantAsync<PayoutAggregate>(tenant, token);
+        var settlements = await repository.DeleteByTenantAsync<SettlementAggregate>(tenant, token);
 
         var accounts = await repository.DeleteByTenantAsync<MerchantAccountAggregate>(tenant, token);
 
         cache.Forget(MerchantAccountAggregate.IdFor(tenant));
 
         logger.LogInformation(
-            "Tenant {TenantId} purged: {Payments} payments, {Beneficiaries} beneficiaries, {Disbursements} disbursements, {Rules} disbursement rules, {Payouts} payouts and {Accounts} collection accounts with their keys deleted",
-            tenant, payments, beneficiaries, disbursements, rules, payouts, accounts);
+            "Tenant {TenantId} purged: {Payments} payments, {Beneficiaries} beneficiaries, {Disbursements} disbursements, {Rules} disbursement rules, {Payouts} payouts, {Settlements} settlements and {Accounts} collection accounts with their keys deleted",
+            tenant, payments, beneficiaries, disbursements, rules, payouts, settlements, accounts);
     }
 }

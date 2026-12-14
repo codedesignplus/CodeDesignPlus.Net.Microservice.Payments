@@ -66,4 +66,17 @@ public class PaymentRepository(IServiceProvider serviceProvider, IOptions<MongoO
 
         return await GetCollection<PaymentAggregate>().Find(filter).FirstOrDefaultAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<List<PaymentAggregate>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var filter = Builders<PaymentAggregate>.Filter.In(x => x.Id, ids);
+
+        return await GetCollection<PaymentAggregate>().Find(filter).ToListAsync(cancellationToken);
+    }
 }

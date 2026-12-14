@@ -24,6 +24,15 @@ public interface IMerchantCredentialsResolver
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The credentials, or null when the account no longer has keys.</returns>
     Task<MerchantCredentials?> ForPaymentAsync(PaymentAggregate payment, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The credentials of a tenant's account, to ask the provider about the account itself (its settlements, Kappali
+    /// pendings/755).
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The credentials, or null when the account has no keys.</returns>
+    Task<MerchantCredentials?> ForAccountAsync(MerchantAccountAggregate account, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -75,6 +84,14 @@ public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repos
         var account = await repository.GetByTenantAsync(tenant, cancellationToken);
 
         return account is null ? null : await ReadAsync(account, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task<MerchantCredentials?> ForAccountAsync(MerchantAccountAggregate account, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        return ReadAsync(account, cancellationToken);
     }
 
     private MerchantCredentials? PlatformAccount() => platformAccount.Get();
