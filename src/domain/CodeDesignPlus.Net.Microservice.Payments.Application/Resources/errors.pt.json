@@ -49,6 +49,7 @@
     "356": "O comerciante está inativo no gateway.",
     "357": "O gateway não aceita a chave privada.",
     "358": "O segredo de eventos não verifica os eventos do gateway.",
+    "359": "O segredo de eventos ou o de integridade não é do gateway ou é de outro ambiente: as quatro chaves devem ser todas de teste ou todas de produção.",
     "371": "O condomínio ainda não tem conta de arrecadação.",
     "372": "O valor é menor que o mínimo que o gateway aceita para pagar on-line."
   }

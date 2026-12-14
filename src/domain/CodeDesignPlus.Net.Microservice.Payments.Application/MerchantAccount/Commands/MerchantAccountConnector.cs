@@ -1,9 +1,7 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands;
 
@@ -38,14 +36,14 @@ public interface IMerchantAccountConnector
     /// <param name="keys">The keys the tenant pasted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>What the account keeps of the keys.</returns>
-    /// <exception cref="CodeDesignPlus.Net.Exceptions.CodeDesignPlusException">Thrown when the keys do not work for this deployment.</exception>
+    /// <exception cref="CodeDesignPlus.Net.Exceptions.CodeDesignPlusException">Thrown when the provider rejects the keys or they are not all of one environment.</exception>
     Task<MerchantConnection> ValidateAndStoreAsync(MerchantAccountAggregate account, MerchantKeys keys, CancellationToken cancellationToken);
 }
 
 /// <summary>
 /// Validates the keys before anything is stored: a tenant that pastes the wrong ones keeps the ones that worked.
 /// </summary>
-public sealed class MerchantAccountConnector(IPaymentProviderFactory providers, IMerchantSecretCipher cipher, IOptions<PaymentProvidersOptions> options, ILogger<MerchantAccountConnector> logger) : IMerchantAccountConnector
+public sealed class MerchantAccountConnector(IPaymentProviderFactory providers, IMerchantSecretCipher cipher, ILogger<MerchantAccountConnector> logger) : IMerchantAccountConnector
 {
     /// <inheritdoc/>
     public async Task<MerchantConnection> ValidateAndStoreAsync(MerchantAccountAggregate account, MerchantKeys keys, CancellationToken cancellationToken)
@@ -77,8 +75,9 @@ public sealed class MerchantAccountConnector(IPaymentProviderFactory providers, 
         }
 
         ApplicationGuard.IsFalse(validation.IsValid, Errors.MerchantKeysWereRejected);
-        ApplicationGuard.IsTrue(validation.Environment != options.Value.Environment, Errors.MerchantKeysEnvironmentMismatch);
 
+        // The account takes the environment of its keys (pendings/660): test and live accounts live side by side in one
+        // deployment, and every call for the account goes to the API of that environment.
         var sealedSecrets = await cipher.SealAsync(account.Tenant, secrets, cancellationToken);
 
         return new MerchantConnection(

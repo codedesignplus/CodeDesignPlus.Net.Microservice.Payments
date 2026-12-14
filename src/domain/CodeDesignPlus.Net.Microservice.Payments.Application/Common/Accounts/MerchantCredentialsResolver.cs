@@ -1,4 +1,6 @@
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
+using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
 
@@ -39,7 +41,7 @@ public interface IMerchantCredentialsResolver
 /// Resolves the merchant account of an operation: the platform's, from the configuration, or the tenant's, whose
 /// secrets are decrypted by the Vault in one batch and kept in this process's memory for a short while.
 /// </summary>
-public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPlatformMerchantAccount platformAccount) : IMerchantCredentialsResolver
+public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPlatformMerchantAccount platformAccount, IOptions<PaymentProvidersOptions> options) : IMerchantCredentialsResolver
 {
     /// <inheritdoc/>
     public async Task<MerchantCredentials> ForNewPaymentAsync(Guid tenant, bool platformAccount, CancellationToken cancellationToken)
@@ -98,7 +100,7 @@ public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repos
 
     private async Task<MerchantCredentials?> ReadAsync(MerchantAccountAggregate account, CancellationToken cancellationToken)
     {
-        if (account.Secrets is null || account.Environment is not { } environment || string.IsNullOrEmpty(account.Provider) || string.IsNullOrEmpty(account.PublicKey))
+        if (account.Secrets is null || options.Value.EnvironmentOf(account) is not { } environment || string.IsNullOrEmpty(account.Provider) || string.IsNullOrEmpty(account.PublicKey))
         {
             return null;
         }

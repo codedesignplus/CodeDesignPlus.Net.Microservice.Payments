@@ -118,13 +118,13 @@ public class MerchantAccountHealthTest
     }
 
     [Fact]
-    public async Task Validate_KeysOfAnotherEnvironment_InvalidatesWithThatReason()
+    public async Task Validate_LiveKeysWhileTheConfigurationSaysSandbox_KeepsTheAccountActive()
     {
-        // Act
+        // Act: the deployment's PaymentProviders:Environment is Sandbox (pendings/660).
         var dto = await Validate(new MerchantValidation(true, MerchantAccountEnvironment.Production, "Comercio SAS", null));
 
         // Assert
-        Assert.Equal((MerchantAccountStatus.Invalid, AppErrors.MerchantKeysEnvironmentMismatch.Code), (dto.Status, dto.InvalidReasonCode));
+        Assert.Equal((MerchantAccountStatus.Active, (string?)null), (dto.Status, dto.InvalidReasonCode));
     }
 
     [Fact]

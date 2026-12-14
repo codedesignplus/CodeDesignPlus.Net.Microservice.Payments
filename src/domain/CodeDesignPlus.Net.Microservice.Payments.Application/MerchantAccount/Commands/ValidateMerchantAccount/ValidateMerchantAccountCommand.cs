@@ -37,8 +37,8 @@ public class ValidateMerchantAccountCommandHandler(IMerchantAccountRepository re
 
         var validation = await providers.GetCredentials(current.Provider!).ValidateAsync(current.PublicKey!, secrets, cancellationToken);
 
-        var works = validation.IsValid && validation.Environment == options.Value.Environment;
-        var reason = validation.IsValid ? Errors.MerchantKeysEnvironmentMismatch : validation.Reason ?? Errors.MerchantKeysWereRejected;
+        var works = validation.IsValid;
+        var reason = validation.Reason ?? Errors.MerchantKeysWereRejected;
 
         MerchantAccountAggregate saved = null!;
 

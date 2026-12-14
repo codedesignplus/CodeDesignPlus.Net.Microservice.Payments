@@ -171,6 +171,40 @@ public class MerchantAccountCommandsTest
     }
 
     [Fact]
+    public void MerchantAccountDto_LiveAccountWhileTheConfigurationSaysSandbox_ShowsProduction()
+    {
+        // Act
+        var dto = MerchantAccountDto.From(TestData.ActiveAccount(environment: MerchantAccountEnvironment.Production), Options().Value);
+
+        // Assert
+        Assert.Equal(MerchantAccountEnvironment.Production, dto.Environment);
+    }
+
+    [Fact]
+    public void MerchantAccountDto_AccountStoredWithoutEnvironment_ShowsTheConfiguredOne()
+    {
+        // Arrange
+        var options = Options().Value;
+        options.Environment = MerchantAccountEnvironment.Production;
+
+        // Act
+        var dto = MerchantAccountDto.From(TestData.AccountStoredWithoutEnvironment(), options);
+
+        // Assert
+        Assert.Equal(MerchantAccountEnvironment.Production, dto.Environment);
+    }
+
+    [Fact]
+    public void MerchantAccountDto_AccountWithoutKeys_ShowsNoEnvironment()
+    {
+        // Act
+        var dto = MerchantAccountDto.From(TestData.PendingAccount(), Options().Value);
+
+        // Assert
+        Assert.Null(dto.Environment);
+    }
+
+    [Fact]
     public void MerchantAccountDto_Properties_NameNoSecret()
     {
         // Arrange: only hints may leave; a property named after a secret without "Hint" would be the secret itself.

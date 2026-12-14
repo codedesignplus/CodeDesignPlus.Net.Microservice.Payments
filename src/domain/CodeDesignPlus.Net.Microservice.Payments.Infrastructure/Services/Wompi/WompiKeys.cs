@@ -14,6 +14,8 @@ public static class WompiKeys
     // contract, not a setting of this deployment.
     private static readonly string[] SandboxPrefixes = ["pub_test_", "prv_test_"];
     private static readonly string[] ProductionPrefixes = ["pub_prod_", "prv_prod_"];
+    private static readonly string[] SandboxSecretPrefixes = ["test_events_", "test_integrity_"];
+    private static readonly string[] ProductionSecretPrefixes = ["prod_events_", "prod_integrity_"];
 
     /// <summary>
     /// The environment a public or private key belongs to.
@@ -33,6 +35,32 @@ public static class WompiKeys
         }
 
         if (ProductionPrefixes.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            return MerchantAccountEnvironment.Production;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The environment an events secret or an integrity secret belongs to (<c>test_events_</c>, <c>test_integrity_</c>,
+    /// <c>prod_events_</c>, <c>prod_integrity_</c>).
+    /// </summary>
+    /// <param name="secret">A Wompi events or integrity secret.</param>
+    /// <returns>The environment, or null when the secret does not carry a Wompi prefix.</returns>
+    public static MerchantAccountEnvironment? EnvironmentOfSecret(string? secret)
+    {
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            return null;
+        }
+
+        if (SandboxSecretPrefixes.Any(prefix => secret.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            return MerchantAccountEnvironment.Sandbox;
+        }
+
+        if (ProductionSecretPrefixes.Any(prefix => secret.StartsWith(prefix, StringComparison.Ordinal)))
         {
             return MerchantAccountEnvironment.Production;
         }

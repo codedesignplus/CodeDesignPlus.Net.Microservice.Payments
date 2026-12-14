@@ -8,6 +8,8 @@ using CodeDesignPlus.Net.ValueObjects.Financial;
 using CodeDesignPlus.Net.ValueObjects.User;
 using Microsoft.AspNetCore.WebUtilities;
 
+using AppErrors = CodeDesignPlus.Net.Microservice.Payments.Application.Errors;
+
 namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Test.Services.Wompi;
 
 /// <summary>
@@ -396,6 +398,35 @@ public class WompiProviderTest
 
         // Assert
         Assert.Equal((true, MerchantAccountEnvironment.Sandbox, "Comercio SAS"), (validation.IsValid, validation.Environment, validation.MerchantName));
+    }
+
+    [Theory]
+    [InlineData("prod_events_secret", "test_integrity_secret")]
+    [InlineData("test_events_secret", "prod_integrity_secret")]
+    [InlineData("events_without_prefix", "test_integrity_secret")]
+    [InlineData("test_events_secret", "integrity_without_prefix")]
+    public async Task ValidateAsync_SecretsOfAnotherEnvironment_AreRejectedWithoutCallingWompi(string eventsSecret, string integritySecret)
+    {
+        // Act
+        var validation = await Provider().ValidateAsync("pub_test_tenant", new MerchantSecrets("prv_test_tenant", eventsSecret, integritySecret, null, null), CancellationToken.None);
+
+        // Assert
+        Assert.Equal((false, AppErrors.MerchantSecretsEnvironmentMismatch.Code), (validation.IsValid, validation.Reason?.Code));
+        client.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_FourLiveKeys_ReportProduction()
+    {
+        // Arrange
+        client.Setup(x => x.GetMerchantAsync("pub_prod_tenant", It.IsAny<CancellationToken>())).ReturnsAsync(new WompiMerchant { Name = "Comercio", LegalName = "Comercio SAS", Active = true });
+        client.Setup(x => x.IsPrivateKeyAcceptedAsync("prv_prod_tenant", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        // Act
+        var validation = await Provider().ValidateAsync("pub_prod_tenant", new MerchantSecrets("prv_prod_tenant", "prod_events_secret", "prod_integrity_secret", null, null), CancellationToken.None);
+
+        // Assert
+        Assert.Equal((true, MerchantAccountEnvironment.Production), (validation.IsValid, validation.Environment));
     }
 
     private WompiProvider Provider()

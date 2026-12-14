@@ -21,10 +21,28 @@ public class PaymentProvidersOptions : IValidatableObject
     public Dictionary<string, string> Routing { get; set; } = [];
 
     /// <summary>
-    /// Provider environment this deployment accepts keys for: a tenant cannot connect test keys where real money
-    /// moves, nor live keys in a test deployment.
+    /// Environment of a collection account stored before each account kept its own. It restricts nothing: a tenant
+    /// connects test or live keys in any deployment and its account takes the environment of its keys (pendings/660).
     /// </summary>
     public MerchantAccountEnvironment Environment { get; set; } = MerchantAccountEnvironment.Sandbox;
+
+    /// <summary>
+    /// The environment of a collection account: the one it stored with its keys or, for an account stored without it,
+    /// <see cref="Environment"/>.
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <returns>The environment, or null while the account has no keys.</returns>
+    public MerchantAccountEnvironment? EnvironmentOf(MerchantAccountAggregate account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        if (account.Environment is { } environment)
+        {
+            return environment;
+        }
+
+        return string.IsNullOrEmpty(account.PublicKey) ? null : Environment;
+    }
 
     /// <summary>
     /// Page the provider returns to when the caller of a payment does not send one.

@@ -77,6 +77,8 @@ public class Errors: IErrorCodes
     public static readonly Error TenantIsRequiredToCharge = new("342");
     public static readonly Error NoPaymentProviderForCountry = new("343");
     public static readonly Error MerchantKeysWereRejected = new("344");
+    // 345 is no longer raised: each collection account takes its environment from its keys (pendings/660). It stays for the
+    // accounts invalidated with it before, whose stored reason still has to read.
     public static readonly Error MerchantKeysEnvironmentMismatch = new("345");
     public static readonly Error PaymentProviderDoesNotMatchAccount = new("346");
     public static readonly Error PayoutNotFound = new("347");
@@ -95,6 +97,9 @@ public class Errors: IErrorCodes
     public static readonly Error MerchantIsInactive = new("356");
     public static readonly Error MerchantPrivateKeyWasRejected = new("357");
     public static readonly Error MerchantEventsSecretDoesNotVerify = new("358");
+
+    // The four keys of a merchant must be of one environment (pendings/660)
+    public static readonly Error MerchantSecretsEnvironmentMismatch = new("359");
 
     // Provider fee (pendings/660, stage 6)
     public static readonly Error MerchantAccountNotFound = new("371");

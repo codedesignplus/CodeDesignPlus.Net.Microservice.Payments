@@ -1,12 +1,10 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Xunit;
 using AppErrors = CodeDesignPlus.Net.Microservice.Payments.Application.Errors;
 
@@ -53,16 +51,29 @@ public class MerchantAccountConnectorTest
     }
 
     [Fact]
-    public async Task ValidateAndStoreAsync_LiveKeysInATestDeployment_EncryptsNothing()
+    public async Task ValidateAndStoreAsync_LiveKeysWhileTheConfigurationSaysSandbox_ConnectsTheAccountAsProduction()
+    {
+        // Arrange: the deployment's PaymentProviders:Environment is Sandbox and the tenant pastes live keys (pendings/660).
+        Validates(true, MerchantAccountEnvironment.Production);
+
+        // Act
+        var connection = await Connector().ValidateAndStoreAsync(TestData.PendingAccount(), Keys(), CancellationToken.None);
+
+        // Assert
+        Assert.Equal(MerchantAccountEnvironment.Production, connection.Environment);
+    }
+
+    [Fact]
+    public async Task ValidateAndStoreAsync_KeysOfMixedEnvironments_EncryptsNothing()
     {
         // Arrange
-        Validates(true, MerchantAccountEnvironment.Production);
+        validator.Setup(x => x.ValidateAsync("pub_test_tenant", It.IsAny<MerchantSecrets>(), It.IsAny<CancellationToken>())).ReturnsAsync(new MerchantValidation(false, MerchantAccountEnvironment.Sandbox, null, AppErrors.MerchantSecretsEnvironmentMismatch));
 
         // Act
         var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Connector().ValidateAndStoreAsync(TestData.PendingAccount(), Keys(), CancellationToken.None));
 
         // Assert
-        Assert.Equal(AppErrors.MerchantKeysEnvironmentMismatch.GetCode(), exception.Code);
+        Assert.Equal(AppErrors.MerchantKeysWereRejected.GetCode(), exception.Code);
         cipher.Verify(x => x.SealAsync(It.IsAny<Guid>(), It.IsAny<MerchantSecrets>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -102,12 +113,7 @@ public class MerchantAccountConnectorTest
         validator.Setup(x => x.ValidateAsync("pub_test_tenant", It.IsAny<MerchantSecrets>(), It.IsAny<CancellationToken>())).ReturnsAsync(new MerchantValidation(isValid, environment, "Comercio SAS", isValid ? null : Errors.MerchantPrivateKeyWasRejected));
     }
 
-    private MerchantAccountConnector Connector()
-    {
-        var options = Options.Create(new PaymentProvidersOptions { Environment = MerchantAccountEnvironment.Sandbox, DefaultReturnUrl = new Uri("https://www.example.com/return"), EventsUrl = new Uri("https://www.example.com/notify/wompi") });
-
-        return new MerchantAccountConnector(providers.Object, cipher.Object, options, Mock.Of<ILogger<MerchantAccountConnector>>());
-    }
+    private MerchantAccountConnector Connector() => new(providers.Object, cipher.Object, Mock.Of<ILogger<MerchantAccountConnector>>());
 
     private static MerchantKeys Keys() => new("pub_test_tenant", "prv_test_1111", "events_2222", "integrity_3333", null, null, null);
 }

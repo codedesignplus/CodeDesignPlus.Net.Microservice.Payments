@@ -36,7 +36,8 @@ public class MerchantAccountDto
     public MerchantAccountStatus Status { get; set; }
 
     /// <summary>
-    /// The environment of the provider the connected keys belong to. <c>null</c> while no keys are connected.
+    /// The environment of the provider the connected keys belong to: <c>Sandbox</c> (1) for test keys, <c>Production</c> (2)
+    /// for live keys. Each account has its own (pendings/660). <c>null</c> while no keys are connected.
     /// </summary>
     public MerchantAccountEnvironment? Environment { get; set; }
 
@@ -156,7 +157,7 @@ public class MerchantAccountDto
         Tenant = account.Tenant,
         Provider = account.Provider,
         Status = account.Status,
-        Environment = account.Environment,
+        Environment = options.EnvironmentOf(account),
         PublicKey = account.PublicKey,
         MerchantName = account.MerchantName,
         PrivateKeyHint = account.PrivateKeyHint,

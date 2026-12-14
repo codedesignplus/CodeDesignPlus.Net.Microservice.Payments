@@ -49,6 +49,7 @@
     "356": "The merchant is inactive at the payment gateway.",
     "357": "The payment gateway does not accept the private key.",
     "358": "The events secret does not verify the events of the payment gateway.",
+    "359": "The events secret or the integrity secret is not from the gateway or belongs to another environment: the four keys must all be test keys or all be live keys.",
     "371": "The tenant has no collection account yet.",
     "372": "The amount is below the minimum the payment gateway accepts online."
   }

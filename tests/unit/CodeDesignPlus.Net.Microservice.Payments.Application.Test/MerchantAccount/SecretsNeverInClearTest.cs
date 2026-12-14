@@ -116,7 +116,7 @@ public class SecretsNeverInClearTest
             EventsUrl = new Uri("https://www.example.com/notify/wompi")
         });
 
-        var connector = new MerchantAccountConnector(providers.Object, new FakeCipher(), options, connectorLog);
+        var connector = new MerchantAccountConnector(providers.Object, new FakeCipher(), connectorLog);
 
         var user = new Mock<IUserContext>();
         user.SetupGet(x => x.Tenant).Returns(TestData.Tenant);

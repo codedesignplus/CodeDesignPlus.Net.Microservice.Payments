@@ -166,6 +166,13 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
             return new MerchantValidation(false, environment, null, AppErrors.MerchantPrivateKeyDoesNotMatchPublicKey);
         }
 
+        // The four keys of a merchant are of one environment (pendings/660): a live public key with a test events secret
+        // would charge for real and then reject every event Wompi signs.
+        if (WompiKeys.EnvironmentOfSecret(secrets.EventsSecret) != environment || WompiKeys.EnvironmentOfSecret(secrets.IntegritySecret) != environment)
+        {
+            return new MerchantValidation(false, environment, null, AppErrors.MerchantSecretsEnvironmentMismatch);
+        }
+
         var merchant = await client.GetMerchantAsync(publicKey, cancellationToken);
 
         if (merchant is null)

@@ -141,5 +141,36 @@ public class MerchantCredentialsResolverTest
         cache.Verify(x => x.Set(account.Id, account.Version, It.IsAny<MerchantSecrets>()), Times.Once);
     }
 
-    private MerchantCredentialsResolver Resolver() => new(repository.Object, cipher.Object, cache.Object, platform.Object);
+    [Fact]
+    public async Task ForNewPaymentAsync_LiveAccountWhileTheConfigurationSaysSandbox_ActsInProduction()
+    {
+        // Arrange
+        var account = TestData.ActiveAccount(environment: CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Production);
+        repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(account);
+        cipher.Setup(x => x.OpenAsync(TestData.Tenant, account.Secrets!, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
+
+        // Act
+        var credentials = await Resolver().ForNewPaymentAsync(TestData.Tenant, false, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Production, credentials.Environment);
+    }
+
+    [Fact]
+    public async Task ForNewPaymentAsync_AccountStoredWithoutEnvironment_ActsInTheConfiguredOne()
+    {
+        // Arrange
+        var account = TestData.AccountStoredWithoutEnvironment();
+        repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(account);
+        cipher.Setup(x => x.OpenAsync(TestData.Tenant, account.Secrets!, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
+
+        // Act
+        var credentials = await Resolver(CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Production).ForNewPaymentAsync(TestData.Tenant, false, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Production, credentials.Environment);
+    }
+
+    private MerchantCredentialsResolver Resolver(CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment configured = CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Sandbox)
+        => new(repository.Object, cipher.Object, cache.Object, platform.Object, Microsoft.Extensions.Options.Options.Create(new CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options.PaymentProvidersOptions { Environment = configured }));
 }

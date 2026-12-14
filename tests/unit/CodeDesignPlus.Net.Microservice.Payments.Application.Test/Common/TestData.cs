@@ -29,12 +29,25 @@ internal static class TestData
 
     public static MerchantAccountAggregate PendingAccount(string? provider = "Wompi") => MerchantAccountAggregate.CreatePending(Tenant, "CO", provider, User);
 
-    public static MerchantAccountAggregate ActiveAccount(string? payoutsSourceAccountId = null)
+    public static MerchantAccountAggregate ActiveAccount(string? payoutsSourceAccountId = null, MerchantAccountEnvironment environment = MerchantAccountEnvironment.Sandbox)
     {
         var account = PendingAccount();
 
-        account.Connect(new MerchantConnection(MerchantAccountEnvironment.Sandbox, "pub_test_tenant", "Comercio SAS", new SealedSecrets("vault:v1:prv", "vault:v1:evt", "vault:v1:int", null, null), "nant", "cret", "cret", payoutsSourceAccountId, payoutsSourceAccountId is null ? null : "4321"), User);
+        account.Connect(new MerchantConnection(environment, "pub_test_tenant", "Comercio SAS", new SealedSecrets("vault:v1:prv", "vault:v1:evt", "vault:v1:int", null, null), "nant", "cret", "cret", payoutsSourceAccountId, payoutsSourceAccountId is null ? null : "4321"), User);
         account.GetAndClearEvents();
+
+        return account;
+    }
+
+    /// <summary>
+    /// An account connected before each account kept its environment: its document has no <c>Environment</c>, so it reads
+    /// back as null (pendings/660).
+    /// </summary>
+    public static MerchantAccountAggregate AccountStoredWithoutEnvironment()
+    {
+        var account = ActiveAccount();
+
+        typeof(MerchantAccountAggregate).GetProperty(nameof(MerchantAccountAggregate.Environment))!.SetValue(account, null);
 
         return account;
     }

@@ -1,0 +1,144 @@
+using System.Net;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
+using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
+using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Wompi;
+
+namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Test.Services.Wompi;
+
+/// <summary>
+/// Every call for a collection account goes to the API of that account's environment, whatever the rest of the
+/// deployment uses (pendings/660): test and live accounts live side by side.
+/// </summary>
+public class WompiClientTest
+{
+    private const string SandboxRoot = "https://sandbox.example.com/v1/";
+    private const string ProductionRoot = "https://production.example.com/v1/";
+    private const string PayoutsSandboxRoot = "https://payouts-sandbox.example.com/v1/";
+    private const string PayoutsProductionRoot = "https://payouts-production.example.com/v1/";
+
+    private readonly RecordingHandler handler = new();
+
+    public static TheoryData<string, string> Keys => new()
+    {
+        { "prv_test_tenant", SandboxRoot },
+        { "prv_prod_tenant", ProductionRoot }
+    };
+
+    [Theory]
+    [MemberData(nameof(Keys))]
+    public async Task GetTransactionsByReferenceAsync_AccountKey_CallsTheApiOfItsEnvironment(string privateKey, string root)
+    {
+        // Arrange
+        handler.Answer = """{"data":[]}""";
+
+        // Act
+        await Client().GetTransactionsByReferenceAsync(privateKey, "ref-1", CancellationToken.None);
+
+        // Assert
+        Assert.StartsWith(root, handler.Requests.Single().ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Keys))]
+    public async Task GetTransactionAsync_AccountKey_CallsTheApiOfItsEnvironment(string privateKey, string root)
+    {
+        // Arrange
+        handler.Answer = """{"data":{"id":"1-2-3","status":"APPROVED"}}""";
+
+        // Act
+        await Client().GetTransactionAsync(privateKey, "1-2-3", CancellationToken.None);
+
+        // Assert
+        Assert.StartsWith(root, handler.Requests.Single().ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Keys))]
+    public async Task GetDisbursementsAsync_AccountKey_CallsTheApiOfItsEnvironment(string privateKey, string root)
+    {
+        // Arrange
+        handler.Answer = """{"data":[],"meta":{"total_results":0}}""";
+
+        // Act
+        await Client().GetDisbursementsAsync(privateKey, new LocalDate(2026, 12, 1), new LocalDate(2026, 12, 14), CancellationToken.None);
+
+        // Assert
+        Assert.StartsWith(root + "disbursements", handler.Requests.Single().ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Keys))]
+    public async Task IsPrivateKeyAcceptedAsync_AccountKey_CallsTheApiOfItsEnvironment(string privateKey, string root)
+    {
+        // Arrange
+        handler.Answer = """{"data":[]}""";
+
+        // Act
+        await Client().IsPrivateKeyAcceptedAsync(privateKey, CancellationToken.None);
+
+        // Assert
+        Assert.StartsWith(root, handler.Requests.Single().ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("pub_test_tenant", SandboxRoot)]
+    [InlineData("pub_prod_tenant", ProductionRoot)]
+    public async Task GetMerchantAsync_AccountKey_CallsTheApiOfItsEnvironment(string publicKey, string root)
+    {
+        // Arrange
+        handler.Answer = """{"data":{"name":"Comercio","active":true}}""";
+
+        // Act
+        await Client().GetMerchantAsync(publicKey, CancellationToken.None);
+
+        // Assert
+        Assert.StartsWith(root, handler.Requests.Single().ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(MerchantAccountEnvironment.Sandbox, PayoutsSandboxRoot)]
+    [InlineData(MerchantAccountEnvironment.Production, PayoutsProductionRoot)]
+    public async Task GetBanksAsync_AccountEnvironment_CallsThePayoutsApiOfThatEnvironment(MerchantAccountEnvironment environment, string root)
+    {
+        // Arrange
+        handler.Answer = """{"data":[]}""";
+        var credentials = new MerchantCredentials("Wompi", environment, "pub_x", new MerchantSecrets("prv_x", "events", "integrity", "principal", "api-key"), "source");
+
+        // Act
+        await Client().GetBanksAsync(credentials, CancellationToken.None);
+
+        // Assert
+        Assert.StartsWith(root, handler.Requests.Single().ToString(), StringComparison.Ordinal);
+    }
+
+    private WompiClient Client()
+    {
+        var factory = new Mock<IHttpClientFactory>();
+        factory.Setup(x => x.CreateClient(WompiClient.HttpClientName)).Returns(() => new HttpClient(handler, disposeHandler: false));
+
+        var options = Options.Create(new WompiOptions
+        {
+            SandboxUrl = new Uri(SandboxRoot),
+            ProductionUrl = new Uri(ProductionRoot),
+            PayoutsSandboxUrl = new Uri(PayoutsSandboxRoot),
+            PayoutsProductionUrl = new Uri(PayoutsProductionRoot),
+            CheckoutUrl = new Uri("https://checkout.example.com/p/")
+        });
+
+        return new WompiClient(factory.Object, options, Mock.Of<ILogger<WompiClient>>());
+    }
+
+    private sealed class RecordingHandler : HttpMessageHandler
+    {
+        public List<Uri> Requests { get; } = [];
+
+        public string Answer { get; set; } = "{}";
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!);
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer, System.Text.Encoding.UTF8, "application/json") });
+        }
+    }
+}
