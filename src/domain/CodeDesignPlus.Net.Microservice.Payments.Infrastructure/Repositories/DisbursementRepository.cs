@@ -14,4 +14,19 @@ public class DisbursementRepository(IServiceProvider serviceProvider, IOptions<M
 
         return await collection.Find(filter).ToListAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<bool> CreateIfAbsentAsync(DisbursementAggregate disbursement, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await CreateAsync(disbursement, cancellationToken);
+
+            return true;
+        }
+        catch (MongoWriteException exception) when (exception.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+        {
+            return false;
+        }
+    }
 }

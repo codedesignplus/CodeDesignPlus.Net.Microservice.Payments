@@ -1,4 +1,5 @@
 using CodeDesignPlus.Net.Exceptions.Guards;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Commands.RequestDisbursement;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Queries.GetMerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.InitiatePayment;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetPaymentStatus;
@@ -17,12 +18,12 @@ namespace CodeDesignPlus.Net.Microservice.Payments.gRpc.Services;
 /// The payments contract other services call inside the cluster.
 /// </summary>
 /// <remarks>
-/// <c>GetMerchantAccount</c>, <c>RequestPayout</c> and <c>GetPayout</c> are anonymous because a worker calls them without
+/// <c>GetMerchantAccount</c>, <c>RequestPayout</c>, <c>GetPayout</c> and <c>RequestDisbursement</c> are anonymous because a worker calls them without
 /// a user token, so the tenant travels in the request. <c>GetPaymentStatus</c> is anonymous for the same reason: the
 /// order reconciliation job of ms-licenses asks for a payment's status without a token, and without a tenant the query
 /// looks the payment up by its id alone (pendings/738). That is only safe because this gRPC endpoint is not published
 /// outside the cluster: its Service is a ClusterIP and no VirtualService or Ingress routes to it (checked on 28-oct-2026
-/// in the Helm values and in the live cluster, pendings/660). Publishing it would expose these four methods. A service
+/// in the Helm values and in the live cluster, pendings/660). Publishing it would expose these five methods. A service
 /// identity for internal calls would replace this (pendings/740).
 /// </remarks>
 public class PaymentService(IMediator mediator, IMapper mapper) : Payment.PaymentBase
@@ -131,6 +132,68 @@ public class PaymentService(IMediator mediator, IMapper mapper) : Payment.Paymen
         var payout = await mediator.Send(new GetPayoutQuery(id, tenant), context.CancellationToken);
 
         return ToResponse(payout);
+    }
+
+    /// <summary>
+    /// Splits what a payer paid on behalf of a third party, keeping the commission of the tenant's rule (Kappali pendings/802).
+    /// </summary>
+    /// <remarks>
+    /// It replaces the consumer that listened to an event of ms-invoicing: a platform service does not listen to the events
+    /// of a product, the product asks over gRPC. A business rejection is the answer, with its reason and its message in every
+    /// language of the catalog, because repeating it gives the same answer until what is missing exists. A request that
+    /// cannot be read is rejected the same way, as invalid.
+    /// </remarks>
+    /// <param name="request">The reference, the beneficiary user, the amount paid and the tenant.</param>
+    /// <param name="context">The call context.</param>
+    /// <returns>The disbursement with its commission, or the rejection.</returns>
+    [AllowAnonymous]
+    public override async Task<RequestDisbursementResponse> RequestDisbursement(RequestDisbursementRequest request, ServerCallContext context)
+    {
+        if (!Guid.TryParse(request.Tenant, out var tenant) || !Guid.TryParse(request.ReferenceId, out var referenceId) || !Guid.TryParse(request.BeneficiaryUserId, out var beneficiaryUserId) || request.Amount is null || string.IsNullOrWhiteSpace(request.Amount.Currency))
+        {
+            return Rejected(DisbursementRejection.InvalidRequest, Application.Errors.InvalidRequest);
+        }
+
+        var command = new RequestDisbursementCommand(tenant, referenceId, beneficiaryUserId, Money.FromLong(request.Amount.Value, request.Amount.Currency));
+
+        DisbursementRequestResult result;
+
+        try
+        {
+            result = await mediator.Send(command, context.CancellationToken);
+        }
+        catch (ValidationException)
+        {
+            return Rejected(DisbursementRejection.InvalidRequest, Application.Errors.InvalidRequest);
+        }
+
+        if (result.Rejection != Application.Disbursement.Commands.RequestDisbursement.DisbursementRejection.None)
+        {
+            return Rejected((DisbursementRejection)(int)result.Rejection, result.Error ?? Application.Errors.InvalidRequest);
+        }
+
+        return new RequestDisbursementResponse
+        {
+            DisbursementId = result.DisbursementId.ToString(),
+            Commission = new Amount { Value = result.Commission, Currency = result.Currency },
+            DisbursedAmount = new Amount { Value = result.DisbursedAmount, Currency = result.Currency },
+            AlreadyExisted = result.AlreadyExisted
+        };
+    }
+
+    /// <summary>
+    /// The answer of a rejected disbursement, with the message in every language of the catalog.
+    /// </summary>
+    private static RequestDisbursementResponse Rejected(DisbursementRejection rejection, Error error)
+    {
+        var response = new RequestDisbursementResponse { Rejection = rejection, ErrorCode = error.Code };
+
+        foreach (var language in ErrorCatalog.Languages)
+        {
+            response.ErrorMessages[language] = error.GetMessage(language);
+        }
+
+        return response;
     }
 
     private static GetPayoutResponse ToResponse(PayoutDto payout)

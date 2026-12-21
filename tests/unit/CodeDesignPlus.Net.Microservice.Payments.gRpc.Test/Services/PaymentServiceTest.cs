@@ -1,4 +1,5 @@
 using System.Reflection;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Commands.RequestDisbursement;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.InitiatePayment;
 using CodeDesignPlus.Net.Microservice.Payments.gRpc;
 using Microsoft.AspNetCore.Authorization;
@@ -20,6 +21,7 @@ public class PaymentServiceTest
     [InlineData(nameof(PaymentService.RequestPayout))]
     [InlineData(nameof(PaymentService.GetPayout))]
     [InlineData(nameof(PaymentService.GetPaymentStatus))]
+    [InlineData(nameof(PaymentService.RequestDisbursement))]
     public void WorkerMethods_AreAnonymous(string method)
     {
         // Arrange: a worker calls them without a user token; the tenant travels in the request.
@@ -85,6 +87,79 @@ public class PaymentServiceTest
         // Assert
         Assert.Null(command.Buyer.Document);
     }
+
+    /// <summary>
+    /// Sin beneficiario, la respuesta lo dice con su motivo y su código, en vez de fallar la llamada: repetirla da lo mismo
+    /// hasta que se registre (Kappali pendings/802).
+    /// </summary>
+    [Fact]
+    public async Task RequestDisbursement_WithoutBeneficiary_AnswersTheRejectionWithItsCode()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>();
+        mediator
+            .Setup(x => x.Send(It.IsAny<RequestDisbursementCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(DisbursementRequestResult.Rejected(Application.Disbursement.Commands.RequestDisbursement.DisbursementRejection.NoBeneficiary, Application.Errors.BeneficiaryIsNotRegistered, "COP"));
+
+        var service = new PaymentService(mediator.Object, Mock.Of<IMapper>());
+
+        // Act
+        var response = await service.RequestDisbursement(DisbursementRequest(), Context());
+
+        // Assert
+        Assert.Equal((gRpc.DisbursementRejection.NoBeneficiary, Application.Errors.BeneficiaryIsNotRegistered.Code, string.Empty), (response.Rejection, response.ErrorCode, response.DisbursementId));
+    }
+
+    /// <summary>
+    /// El desembolso creado vuelve con su id, la comisión y lo que le queda al beneficiario, en la moneda del pedido.
+    /// </summary>
+    [Fact]
+    public async Task RequestDisbursement_Created_AnswersTheCommissionAndTheDisbursedAmount()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var mediator = new Mock<IMediator>();
+        mediator
+            .Setup(x => x.Send(It.IsAny<RequestDisbursementCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DisbursementRequestResult(id, 20_000_00, 980_000_00, "COP", false, Application.Disbursement.Commands.RequestDisbursement.DisbursementRejection.None, null));
+
+        var service = new PaymentService(mediator.Object, Mock.Of<IMapper>());
+
+        // Act
+        var response = await service.RequestDisbursement(DisbursementRequest(), Context());
+
+        // Assert
+        Assert.Equal((id.ToString(), 20_000_00L, 980_000_00L, "COP", gRpc.DisbursementRejection.Unspecified), (response.DisbursementId, response.Commission.Value, response.DisbursedAmount.Value, response.DisbursedAmount.Currency, response.Rejection));
+    }
+
+    /// <summary>
+    /// Un pedido que no se puede leer se rechaza como inválido sin llegar al comando.
+    /// </summary>
+    [Fact]
+    public async Task RequestDisbursement_UnreadableTenant_IsRejectedAsInvalidWithoutSendingTheCommand()
+    {
+        // Arrange
+        var mediator = new Mock<IMediator>(MockBehavior.Strict);
+        var service = new PaymentService(mediator.Object, Mock.Of<IMapper>());
+        var request = DisbursementRequest();
+        request.Tenant = "not-a-tenant";
+
+        // Act
+        var response = await service.RequestDisbursement(request, Context());
+
+        // Assert
+        Assert.Equal(gRpc.DisbursementRejection.InvalidRequest, response.Rejection);
+    }
+
+    private static RequestDisbursementRequest DisbursementRequest() => new()
+    {
+        Tenant = Guid.NewGuid().ToString(),
+        ReferenceId = Guid.NewGuid().ToString(),
+        BeneficiaryUserId = Guid.NewGuid().ToString(),
+        Amount = new Amount { Value = 1_000_000_00, Currency = "COP" }
+    };
+
+    private static ServerCallContext Context() => TestServerCallContext.Create("RequestDisbursement", null, DateTime.UtcNow.AddMinutes(1), [], CancellationToken.None, "127.0.0.1", null, null, _ => Task.CompletedTask, () => new WriteOptions(), _ => { });
 
     private static InitiatePaymentRequest Request() => new()
     {

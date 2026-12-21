@@ -51,6 +51,8 @@
     "358": "The events secret does not verify the events of the payment gateway.",
     "359": "The events secret or the integrity secret is not from the gateway or belongs to another environment: the four keys must all be test keys or all be live keys.",
     "371": "The tenant has no collection account yet.",
-    "372": "The amount is below the minimum the payment gateway accepts online."
+    "372": "The amount is below the minimum the payment gateway accepts online.",
+    "373": "The beneficiary has no account registered to receive disbursements.",
+    "374": "The commission takes the whole amount: nothing would be left for the beneficiary."
   }
 }

@@ -106,4 +106,8 @@ public class Errors: IErrorCodes
 
     // Smallest payment of the provider (pendings/665): ms-parking reads this code to tell the front desk to collect in cash.
     public static readonly Error PaymentBelowProviderMinimum = new("372");
+
+    // Disbursement asked by another service over gRPC (Kappali pendings/802): the rejections travel in the response.
+    public static readonly Error BeneficiaryIsNotRegistered = new("373");
+    public static readonly Error CommissionTakesTheWholeAmount = new("374");
 }
