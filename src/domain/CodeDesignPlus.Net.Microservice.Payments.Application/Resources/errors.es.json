@@ -50,9 +50,10 @@
     "357": "La pasarela no acepta la llave privada.",
     "358": "El secreto de eventos no verifica los eventos de la pasarela.",
     "359": "El secreto de eventos o el de integridad no es de la pasarela o es de otro ambiente: las cuatro llaves deben ser todas de pruebas o todas de producción.",
-    "371": "La copropiedad todavía no tiene cuenta de recaudo.",
+    "371": "La copropiedad todavía no tiene cuenta de recaudo."
+,
     "372": "El valor es menor que el mínimo que la pasarela acepta para pagar en línea.",
-    "373": "El beneficiario no tiene una cuenta registrada para recibir desembolsos.",
-    "374": "La comisión se lleva todo el valor: al beneficiario no le quedaría nada."
+    "379": "El beneficiario no tiene una cuenta registrada para recibir desembolsos.",
+    "380": "La comisión se lleva todo el valor: al beneficiario no le quedaría nada."
   }
 }

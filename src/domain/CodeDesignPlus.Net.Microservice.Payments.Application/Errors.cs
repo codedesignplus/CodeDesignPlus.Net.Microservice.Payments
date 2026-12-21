@@ -108,6 +108,6 @@ public class Errors: IErrorCodes
     public static readonly Error PaymentBelowProviderMinimum = new("372");
 
     // Disbursement asked by another service over gRPC (Kappali pendings/802): the rejections travel in the response.
-    public static readonly Error BeneficiaryIsNotRegistered = new("373");
-    public static readonly Error CommissionTakesTheWholeAmount = new("374");
+    public static readonly Error BeneficiaryIsNotRegistered = new("379");
+    public static readonly Error CommissionTakesTheWholeAmount = new("380");
 }
