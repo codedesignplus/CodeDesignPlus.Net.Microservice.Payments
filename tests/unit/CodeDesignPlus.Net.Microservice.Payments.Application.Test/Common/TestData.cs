@@ -50,7 +50,7 @@ internal static class TestData
 
         if (payoutsSourceAccountId is not null)
         {
-            account.ConnectPayouts(new PayoutsConnection(StoredPayouts(), new PayoutsSourceAccount(payoutsSourceAccountId, "AHORROS", "Bancolombia", "****7890")), User);
+            account.ConnectPayouts(new PayoutsConnection(StoredPayouts(), PayoutsSourceAccount.Create(payoutsSourceAccountId, payoutsSourceAccountId == "WOMPI_ACCOUNT" ? PayoutsSourceAccountKind.GatewayWallet : PayoutsSourceAccountKind.BankAccount, "AHORROS", "Bancolombia", "****7890")), User);
         }
 
         account.GetAndClearEvents();

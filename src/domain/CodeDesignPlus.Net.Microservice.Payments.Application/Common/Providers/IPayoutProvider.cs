@@ -63,13 +63,33 @@ public interface IPayoutProvider : IPaymentProvider
 /// An account the gateway can pay third parties from, as it lists it.
 /// </summary>
 /// <param name="Id">Id of the account at the gateway.</param>
-/// <param name="AccountType">Type of the account, as the gateway names it.</param>
+/// <param name="Kind">Whether it is the gateway's own balance or a bank account.</param>
+/// <param name="AccountType">Type of the bank account, as the gateway names it; none for the gateway's own balance.</param>
 /// <param name="BankName">Bank of the account, when it is a bank account.</param>
-/// <param name="MaskedNumber">The number as the gateway masks it; never the whole number.</param>
-/// <param name="Status">Status of the account, as the gateway names it.</param>
+/// <param name="MaskedNumber">The last four characters of the number behind a mask (<see cref="PayoutsSourceAccount.MaskNumber"/>); never the whole number.</param>
+/// <param name="Status">Whether the gateway can pay from it.</param>
 /// <param name="Balance">Its available balance, when the gateway says it.</param>
 /// <param name="IsSuggested">Whether it is the one to offer first: the gateway's own balance, where the collected money is.</param>
-public sealed record PayoutSourceAccountOption(string Id, string? AccountType, string? BankName, string? MaskedNumber, string? Status, Money? Balance, bool IsSuggested);
+public sealed record PayoutSourceAccountOption(string Id, PayoutsSourceAccountKind Kind, string? AccountType, string? BankName, string? MaskedNumber, PayoutSourceAccountStatus Status, Money? Balance, bool IsSuggested);
+
+/// <summary>
+/// Whether a gateway can pay third parties from an account, whatever the gateway calls its states.
+/// </summary>
+public enum PayoutSourceAccountStatus
+{
+    /// <summary>
+    /// The gateway did not say, or said something this service does not know.
+    /// </summary>
+    Unknown = 0,
+    /// <summary>
+    /// The gateway can pay from it.
+    /// </summary>
+    Active = 1,
+    /// <summary>
+    /// The gateway cannot pay from it until the merchant activates it at the gateway.
+    /// </summary>
+    Inactive = 2
+}
 
 /// <summary>
 /// A payouts event as the gateway posted it, before its signature is checked.

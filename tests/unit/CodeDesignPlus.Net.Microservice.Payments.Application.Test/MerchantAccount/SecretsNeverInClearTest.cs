@@ -50,7 +50,7 @@ public class SecretsNeverInClearTest
         providers.Setup(x => x.GetPayouts("Wompi")).Returns(payouts.Object);
         catalog.Setup(x => x.GetOfferedByCountryAsync("CO", It.IsAny<CancellationToken>())).ReturnsAsync([TestData.WompiColombia()]);
         payouts.Setup(x => x.GetSourceAccountsAsync(It.IsAny<MerchantAccountEnvironment>(), It.IsAny<CredentialValues>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new PayoutSourceAccountOption("WOMPI_ACCOUNT", "DEPOSITO_ELECTRONICO", null, null, "ACTIVE", null, true)]);
+            .ReturnsAsync([new PayoutSourceAccountOption("WOMPI_ACCOUNT", PayoutsSourceAccountKind.GatewayWallet, null, null, null, PayoutSourceAccountStatus.Active, null, true)]);
 
         repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(() => stored);
         repository

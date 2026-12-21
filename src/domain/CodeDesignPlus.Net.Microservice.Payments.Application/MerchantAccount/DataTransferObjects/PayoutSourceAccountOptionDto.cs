@@ -1,4 +1,5 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
+using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
@@ -15,7 +16,13 @@ public class PayoutSourceAccountOptionDto
     public string Id { get; set; } = null!;
 
     /// <summary>
-    /// The type of the account, as the gateway names it.
+    /// Whether it is the gateway's own balance or a bank account.
+    /// </summary>
+    /// <example>GatewayWallet</example>
+    public PayoutsSourceAccountKind Kind { get; set; }
+
+    /// <summary>
+    /// The type of the bank account, as the gateway names it; none for the gateway's own balance.
     /// </summary>
     /// <example>AHORROS</example>
     public string? AccountType { get; set; }
@@ -27,16 +34,16 @@ public class PayoutSourceAccountOptionDto
     public string? BankName { get; set; }
 
     /// <summary>
-    /// The number as the gateway masks it.
+    /// The last four characters of the number behind a mask; never the whole number.
     /// </summary>
-    /// <example>****7890</example>
+    /// <example>•••• 7890</example>
     public string? MaskedNumber { get; set; }
 
     /// <summary>
-    /// The status of the account, as the gateway names it.
+    /// Whether the gateway can pay from it.
     /// </summary>
-    /// <example>ACTIVE</example>
-    public string? Status { get; set; }
+    /// <example>Active</example>
+    public PayoutSourceAccountStatus Status { get; set; }
 
     /// <summary>
     /// The available balance in minor units, when the gateway says it.
@@ -57,9 +64,10 @@ public class PayoutSourceAccountOptionDto
     public static PayoutSourceAccountOptionDto From(PayoutSourceAccountOption option) => new()
     {
         Id = option.Id,
+        Kind = option.Kind,
         AccountType = option.AccountType,
         BankName = option.BankName,
-        MaskedNumber = option.MaskedNumber,
+        MaskedNumber = PayoutsSourceAccount.MaskNumber(option.MaskedNumber),
         Status = option.Status,
         Balance = option.Balance,
         IsSuggested = option.IsSuggested

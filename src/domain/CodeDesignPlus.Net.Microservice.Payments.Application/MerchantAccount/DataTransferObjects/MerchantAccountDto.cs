@@ -277,7 +277,13 @@ public class PayoutsSourceAccountDto
     public string Id { get; set; } = null!;
 
     /// <summary>
-    /// The type of the account, as the gateway names it.
+    /// Whether it is the gateway's own balance or a bank account.
+    /// </summary>
+    /// <example>BankAccount</example>
+    public PayoutsSourceAccountKind Kind { get; set; }
+
+    /// <summary>
+    /// The type of the bank account, as the gateway names it; none for the gateway's own balance.
     /// </summary>
     /// <example>AHORROS</example>
     public string? AccountType { get; set; }
@@ -289,9 +295,9 @@ public class PayoutsSourceAccountDto
     public string? BankName { get; set; }
 
     /// <summary>
-    /// The number as the gateway masks it.
+    /// The last four characters of the number behind a mask; never the whole number.
     /// </summary>
-    /// <example>****7890</example>
+    /// <example>•••• 7890</example>
     public string? MaskedNumber { get; set; }
 
     /// <summary>
@@ -302,9 +308,10 @@ public class PayoutsSourceAccountDto
     public static PayoutsSourceAccountDto? From(PayoutsSourceAccount? source) => source is null ? null : new()
     {
         Id = source.Id,
+        Kind = source.Kind,
         AccountType = source.AccountType,
         BankName = source.BankName,
-        MaskedNumber = source.MaskedNumber
+        MaskedNumber = PayoutsSourceAccount.MaskNumber(source.MaskedNumber)
     };
 }
 

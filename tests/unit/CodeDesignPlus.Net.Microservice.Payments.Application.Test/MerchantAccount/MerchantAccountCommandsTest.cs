@@ -197,6 +197,29 @@ public class MerchantAccountCommandsTest
     }
 
     [Fact]
+    public async Task MerchantAccountDto_GatewayWallet_ShowsItsKindWithoutBankNorNumber()
+    {
+        // Act
+        var dto = await Views().ViewAsync(TestData.ActiveAccount(payoutsSourceAccountId: "WOMPI_ACCOUNT"), CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutsSourceAccountKind.GatewayWallet, (string?)null, (string?)null, (string?)null), (dto.PayoutsSourceAccount!.Kind, dto.PayoutsSourceAccount.AccountType, dto.PayoutsSourceAccount.BankName, dto.PayoutsSourceAccount.MaskedNumber));
+    }
+
+    [Fact]
+    public void PayoutsSourceAccountDto_StoredWithTheWholeNumber_ShowsOnlyItsLastFour()
+    {
+        // Arrange: a source account stored before the number was masked.
+        var stored = new PayoutsSourceAccount("bank-1", "AHORROS", "Bancolombia", "9999999999");
+
+        // Act
+        var dto = PayoutsSourceAccountDto.From(stored);
+
+        // Assert
+        Assert.Equal("•••• 9999", dto!.MaskedNumber);
+    }
+
+    [Fact]
     public async Task MerchantAccountDto_AccountWithoutKeys_ShowsNoEnvironmentNorUrls()
     {
         // Act

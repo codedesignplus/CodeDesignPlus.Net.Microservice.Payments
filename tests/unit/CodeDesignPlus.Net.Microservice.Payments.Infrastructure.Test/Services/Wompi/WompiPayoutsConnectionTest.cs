@@ -46,6 +46,50 @@ public class WompiPayoutsConnectionTest
     }
 
     [Fact]
+    public async Task GetSourceAccountsAsync_WompiBalance_IsTheGatewayWalletWithoutBankTypeNorNumber()
+    {
+        // Arrange: Wompi lists its own balance with the bank «wompi» and the type AHORROS.
+        ListsWalletAndBank();
+
+        // Act
+        var wallet = (await Provider().GetSourceAccountsAsync(MerchantAccountEnvironment.Sandbox, Payouts, "COP", CancellationToken.None)).Single(x => x.Id == "WOMPI_ACCOUNT");
+
+        // Assert
+        Assert.Equal((PayoutsSourceAccountKind.GatewayWallet, (string?)null, (string?)null, (string?)null, PayoutSourceAccountStatus.Active), (wallet.Kind, wallet.AccountType, wallet.BankName, wallet.MaskedNumber, wallet.Status));
+    }
+
+    [Fact]
+    public async Task GetSourceAccountsAsync_BankAccountWithItsWholeNumber_ShowsOnlyItsLastFour()
+    {
+        // Arrange
+        ListsWalletAndBank();
+
+        // Act
+        var bank = (await Provider().GetSourceAccountsAsync(MerchantAccountEnvironment.Sandbox, Payouts, "COP", CancellationToken.None)).Single(x => x.Id == "acc-1");
+
+        // Assert
+        Assert.Equal((PayoutsSourceAccountKind.BankAccount, "AHORROS", "Bancolombia", "•••• 9999"), (bank.Kind, bank.AccountType, bank.BankName, bank.MaskedNumber));
+    }
+
+    [Theory]
+    [InlineData("ACTIVE", PayoutSourceAccountStatus.Active)]
+    [InlineData("INACTIVE", PayoutSourceAccountStatus.Inactive)]
+    [InlineData("BLOCKED", PayoutSourceAccountStatus.Inactive)]
+    [InlineData("PENDING_VALIDATION", PayoutSourceAccountStatus.Unknown)]
+    [InlineData(null, PayoutSourceAccountStatus.Unknown)]
+    public async Task GetSourceAccountsAsync_WompiStatus_IsNormalized(string? status, PayoutSourceAccountStatus expected)
+    {
+        // Arrange
+        client.Setup(x => x.GetPayoutAccountsAsync(MerchantAccountEnvironment.Sandbox, Payouts, It.IsAny<CancellationToken>())).ReturnsAsync([new WompiPayoutAccount { Id = "acc-1", AccountType = "AHORROS", Number = "9999999999", Status = status }]);
+
+        // Act
+        var account = Assert.Single(await Provider().GetSourceAccountsAsync(MerchantAccountEnvironment.Sandbox, Payouts, "COP", CancellationToken.None));
+
+        // Assert
+        Assert.Equal(expected, account.Status);
+    }
+
+    [Fact]
     public async Task GetSourceAccountsAsync_CredentialsOfTheOtherEnvironment_SaysSo()
     {
         // Arrange: a sandbox account with the payouts credentials of production.
@@ -126,6 +170,15 @@ public class WompiPayoutsConnectionTest
 
         // Assert
         Assert.All(provider.Declaration.Credentials, credential => Assert.False(string.IsNullOrWhiteSpace(texts.Credentials.GetValueOrDefault(credential.Key)?.Label), credential.Key));
+    }
+
+    private void ListsWalletAndBank()
+    {
+        client.Setup(x => x.GetPayoutAccountsAsync(MerchantAccountEnvironment.Sandbox, Payouts, It.IsAny<CancellationToken>())).ReturnsAsync(
+        [
+            new WompiPayoutAccount { Id = "WOMPI_ACCOUNT", AccountType = "AHORROS", Number = "WOMPI_ACCOUNT", Status = "ACTIVE", Bank = new WompiBankReference { Code = "wompi", Name = "wompi" } },
+            new WompiPayoutAccount { Id = "acc-1", AccountType = "AHORROS", Number = "9999999999", Status = "ACTIVE", Bank = new WompiBankReference { Code = "1007", Name = "Bancolombia" } }
+        ]);
     }
 
     private static MerchantCredentials Credentials(bool withPayouts = true)

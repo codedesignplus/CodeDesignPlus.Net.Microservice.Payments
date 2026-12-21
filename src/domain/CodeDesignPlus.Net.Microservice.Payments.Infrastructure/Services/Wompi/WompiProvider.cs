@@ -2,6 +2,7 @@ using System.Globalization;
 using CodeDesignPlus.Net.Exceptions.Guards;
 using CodeDesignPlus.Net.gRpc.Clients.Abstractions;
 using CodeDesignPlus.Net.gRpc.Clients.Services.Currencies;
+using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Wompi.Models;
 using CodeDesignPlus.Net.Exceptions;
 using CodeDesignPlus.Net.Exceptions.Extensions;
@@ -305,11 +306,26 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
         {
             var balance = account.BalanceInCents is { } cents ? await FromCentsAsync(cents, currency, cancellationToken) : null;
 
-            options.Add(new PayoutSourceAccountOption(account.Id!, account.AccountType, account.Bank?.Name, account.Number, account.Status, balance, string.Equals(account.Id, WompiAccountId, StringComparison.Ordinal)));
+            var wallet = string.Equals(account.Id, WompiAccountId, StringComparison.Ordinal);
+            var kind = wallet ? PayoutsSourceAccountKind.GatewayWallet : PayoutsSourceAccountKind.BankAccount;
+
+            // Wompi lists its own balance with a bank and a type of its own («wompi», AHORROS): they say nothing of it.
+            options.Add(new PayoutSourceAccountOption(account.Id!, kind, wallet ? null : account.AccountType, wallet ? null : account.Bank?.Name, wallet ? null : PayoutsSourceAccount.MaskNumber(account.Number), StatusOf(account.Status), balance, wallet));
         }
 
         return options;
     }
+
+    /// <summary>
+    /// Reads the status Wompi gives a source account: <c>ACTIVE</c> pays; <c>INACTIVE</c>, <c>DISABLED</c> and
+    /// <c>BLOCKED</c> do not.
+    /// </summary>
+    private static PayoutSourceAccountStatus StatusOf(string? status) => status?.Trim().ToUpperInvariant() switch
+    {
+        "ACTIVE" => PayoutSourceAccountStatus.Active,
+        "INACTIVE" or "DISABLED" or "BLOCKED" => PayoutSourceAccountStatus.Inactive,
+        _ => PayoutSourceAccountStatus.Unknown
+    };
 
     /// <inheritdoc/>
     /// <remarks>

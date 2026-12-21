@@ -106,7 +106,7 @@ public sealed class MerchantAccountConnector(IPaymentProviderFactory providers, 
 
         var stored = await StoreAsync(account.Tenant, adapter, GatewayCredentialGroup.Payouts, values, cancellationToken);
 
-        return new PayoutsConnection(stored, new PayoutsSourceAccount(chosen!.Id, chosen.AccountType, chosen.BankName, chosen.MaskedNumber));
+        return new PayoutsConnection(stored, PayoutsSourceAccount.Create(chosen!.Id, chosen.Kind, chosen.AccountType, chosen.BankName, chosen.MaskedNumber));
     }
 
     private async Task<(IPaymentGateway Adapter, CredentialValues Values, IReadOnlyList<PayoutSourceAccountOption> Options)> AskSourceAccountsAsync(MerchantAccountAggregate account, IReadOnlyDictionary<string, string>? credentials, string currency, CancellationToken cancellationToken)

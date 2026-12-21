@@ -124,6 +124,19 @@ public class MerchantAccountConnectorTest
     }
 
     [Fact]
+    public async Task ValidatePayoutsAsync_BankAccountListedWithItsWholeNumber_KeepsOnlyItsLastFour()
+    {
+        // Arrange: an adapter that forgets to mask the number must not get it stored.
+        ListsSourceAccounts(MerchantAccountEnvironment.Sandbox);
+
+        // Act
+        var connection = await Connector().ValidatePayoutsAsync(TestData.ActiveAccount(), TestGateway.PayoutsInput(), "bank-1", "COP", CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutsSourceAccountKind.BankAccount, "•••• 9999"), (connection.SourceAccount.Kind, connection.SourceAccount.MaskedNumber));
+    }
+
+    [Fact]
     public async Task ValidatePayoutsAsync_SourceAccountNotListed_EncryptsNothing()
     {
         // Arrange
@@ -147,7 +160,7 @@ public class MerchantAccountConnectorTest
         var options = await Connector().ListSourceAccountsAsync(TestData.ActiveAccount(environment: MerchantAccountEnvironment.Production), TestGateway.PayoutsInput(), "COP", CancellationToken.None);
 
         // Assert
-        Assert.Equal("WOMPI_ACCOUNT", Assert.Single(options).Id);
+        Assert.Equal(["WOMPI_ACCOUNT", "bank-1"], options.Select(x => x.Id));
     }
 
     [Fact]
@@ -178,7 +191,11 @@ public class MerchantAccountConnectorTest
     private void ListsSourceAccounts(MerchantAccountEnvironment environment)
     {
         payouts.Setup(x => x.GetSourceAccountsAsync(environment, It.IsAny<CredentialValues>(), "COP", It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new PayoutSourceAccountOption("WOMPI_ACCOUNT", "DEPOSITO_ELECTRONICO", null, null, "ACTIVE", null, true)]);
+            .ReturnsAsync(
+            [
+                new PayoutSourceAccountOption("WOMPI_ACCOUNT", PayoutsSourceAccountKind.GatewayWallet, null, null, null, PayoutSourceAccountStatus.Active, null, true),
+                new PayoutSourceAccountOption("bank-1", PayoutsSourceAccountKind.BankAccount, "AHORROS", "Bancolombia", "9999999999", PayoutSourceAccountStatus.Active, null, false)
+            ]);
     }
 
     private MerchantAccountConnector Connector() => new(providers.Object, catalog.Object, cipher.Object, Mock.Of<ILogger<MerchantAccountConnector>>());
