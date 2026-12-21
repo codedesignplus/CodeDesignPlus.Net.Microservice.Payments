@@ -67,6 +67,11 @@
     "398": "La pasarela rechazó las llaves de pagos a terceros: revisa que las copiaste completas y que son del comercio correcto.",
     "399": "La pasarela no tiene esa cuenta de origen para los pagos a terceros: elige una de las que lista.",
     "400": "Conecta primero la cuenta de recaudo a una pasarela: el mínimo no puede ser menor que el de la pasarela.",
-    "401": "La pasarela {0} no hace pagos a terceros: deja vacíos la tarifa y el mínimo de los pagos a terceros."
+    "401": "La pasarela {0} no hace pagos a terceros: deja vacíos la tarifa y el mínimo de los pagos a terceros.",
+    "405": "El beneficiario no puede recibir pagos por la pasarela: está inactivo o su banco no es de la lista de la pasarela.",
+    "406": "El valor es menor que el pago más pequeño que acepta la pasarela.",
+    "407": "El saldo de la cuenta en la pasarela no alcanza para el pago con su tarifa e impuestos.",
+    "408": "El límite diario de pagos de la pasarela no permite este pago hoy.",
+    "409": "El banco no está en la lista de bancos de la pasarela."
   }
 }

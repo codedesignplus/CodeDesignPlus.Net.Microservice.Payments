@@ -240,6 +240,10 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// The batch and its only transaction take the id of the payout as reference, and it is also the idempotency key: a
+    /// repeated key answers 409 and the batch is found by its reference.
+    /// </remarks>
     public async Task<PayoutSubmission> SubmitAsync(PayoutOrder order, MerchantCredentials credentials, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(order);
@@ -257,12 +261,13 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
             [
                 new WompiPayoutTransaction
                 {
-                    LegalIdType = order.Beneficiary.LegalIdType,
+                    LegalIdType = PayoutLegalIdType(order.Beneficiary.LegalIdType),
                     LegalId = order.Beneficiary.LegalId,
                     BankId = order.Beneficiary.BankId,
-                    AccountType = order.Beneficiary.AccountType,
+                    AccountType = order.Beneficiary.AccountType == AccountType.Checking ? "CORRIENTE" : "AHORROS",
                     AccountNumber = order.Beneficiary.AccountNumber,
                     Name = order.Beneficiary.Name,
+                    PersonType = order.Beneficiary.IsLegalEntity ? "JURIDICA" : "NATURAL",
                     Email = order.Beneficiary.Email,
                     Amount = await ToCentsAsync(order.Amount, cancellationToken),
                     Reference = reference
@@ -270,14 +275,102 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
             ]
         };
 
-        var batch = await client.CreatePayoutAsync(credentials, request, reference, cancellationToken);
+        var creation = await client.CreatePayoutAsync(credentials, request, reference, cancellationToken);
 
-        InfrastructureGuard.IsNullOrEmpty(batch.Id, Errors.PaymentGatewayRejectedTheRequest);
+        if (creation.BatchId is { Length: > 0 } batchId)
+        {
+            return new PayoutSubmission(batchId, null);
+        }
 
-        // A new batch waits for an approver of the merchant on Wompi's panel; anything else is already moving.
-        var status = batch.Status == "PENDING_APPROVAL" ? PayoutStatus.AwaitingApproval : PayoutStatus.Processing;
+        if (!creation.Duplicated)
+        {
+            return new PayoutSubmission(null, creation.RejectionReason);
+        }
 
-        return new PayoutSubmission(batch.Id!, null, status);
+        var sent = await client.GetPayoutTransactionsByReferenceAsync(credentials, reference, cancellationToken);
+        var existing = sent.Select(x => x.Payout?.Id).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+
+        // The key was used but the batch is not found yet: a retry finds it.
+        InfrastructureGuard.IsNullOrEmpty(existing, Errors.PaymentProviderIsUnavailable);
+
+        return new PayoutSubmission(existing, null);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The batch says whether it waits for an approver (<c>PENDING_APPROVAL</c>) or was refused as a whole
+    /// (<c>NOT_APPROVED</c>, <c>REJECTED</c>); the transaction says whether the money arrived and what Wompi charged.
+    /// The charges are taken as Wompi reports them: <c>totalInCents</c> is the amount plus every charge.
+    /// </remarks>
+    public async Task<ProviderPayoutState> GetPayoutStateAsync(MerchantCredentials credentials, string batchId, string currency, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+        ArgumentException.ThrowIfNullOrWhiteSpace(batchId);
+
+        var batch = await client.GetPayoutAsync(credentials, batchId, cancellationToken);
+        var transactions = await client.GetPayoutTransactionsAsync(credentials, batchId, cancellationToken);
+        var transaction = transactions.FirstOrDefault();
+
+        var charges = transaction?.Fee is { } fee ? await ChargesOfAsync(fee, transaction.AmountInCents, currency, cancellationToken) : null;
+        var appliedAt = transaction?.AppliedAt is { } applied ? Instant.FromDateTimeOffset(applied) : (Instant?)null;
+
+        var status = (BatchStatus: batch.Status?.Trim().ToUpperInvariant(), TransactionStatus: transaction?.Status?.Trim().ToUpperInvariant()) switch
+        {
+            (_, "APPROVED") => PayoutStatus.Completed,
+            (_, "FAILED" or "CANCELLED") => PayoutStatus.Failed,
+            ("NOT_APPROVED" or "REJECTED", _) => PayoutStatus.Failed,
+            ("PENDING_APPROVAL", _) => PayoutStatus.AwaitingApproval,
+            _ => PayoutStatus.Processing
+        };
+
+        var reason = status == PayoutStatus.Failed ? transaction?.FailureReason ?? batch.StatusMessage ?? batch.Status : null;
+
+        return new ProviderPayoutState(status, transaction?.Id, charges, appliedAt, reason);
+    }
+
+    /// <inheritdoc/>
+    public async Task<Money?> GetDailyAvailableAsync(MerchantCredentials credentials, string currency, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+
+        var limits = await client.GetPayoutLimitsAsync(credentials, cancellationToken);
+
+        return limits?.Limits?.DailyAvailable is { } cents ? await FromCentsAsync(cents, currency, cancellationToken) : null;
+    }
+
+    // The catalog's code (DIAN's in Colombia) goes through the same map as the hosted page; a code already in Wompi's
+    // list (CC, NIT…) passes as it is.
+    private string PayoutLegalIdType(string documentType)
+    {
+        var code = documentType.Trim();
+
+        return options.Value.LegalIdTypeCodes.TryGetValue(code, out var legalIdType) ? legalIdType.ToUpperInvariant() : code.ToUpperInvariant();
+    }
+
+    private async Task<PayoutCharges> ChargesOfAsync(WompiPayoutFee fee, long amountInCents, string currency, CancellationToken cancellationToken)
+    {
+        // Older answers of the sandbox carry the total and not every part: what the parts do not explain is tariff.
+        var total = fee.TotalInCents > 0 ? fee.TotalInCents : amountInCents + fee.FeeInCents + fee.DynamicFeeInCents + fee.VatInCents + fee.GmfInCents;
+
+        return new PayoutCharges(
+            await ChargeAsync(fee.FeeInCents, currency, cancellationToken),
+            await ChargeAsync(fee.DynamicFeeInCents, currency, cancellationToken),
+            await ChargeAsync(fee.VatInCents, currency, cancellationToken),
+            await ChargeAsync(fee.GmfInCents, currency, cancellationToken),
+            await ChargeAsync(total, currency, cancellationToken));
+    }
+
+    // A charge is never left out: in a currency without cents it is rounded to its minor unit, as the bank debits it.
+    private async Task<Money> ChargeAsync(long cents, string currency, CancellationToken cancellationToken)
+    {
+        var digits = await DecimalDigitsAsync(currency, cancellationToken);
+
+        if (digits >= CentsDigits)
+        {
+            return Money.FromLong(checked(cents * Pow10(digits - CentsDigits)), currency);
+        }
+
+        return Money.FromLong((long)Math.Round(cents / (decimal)Pow10(CentsDigits - digits), MidpointRounding.AwayFromZero), currency);
     }
 
     /// <inheritdoc/>

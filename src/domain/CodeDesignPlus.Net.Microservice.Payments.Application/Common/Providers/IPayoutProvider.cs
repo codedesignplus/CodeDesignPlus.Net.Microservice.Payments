@@ -1,4 +1,5 @@
 using CodeDesignPlus.Net.ValueObjects.Financial;
+using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 
@@ -19,6 +20,26 @@ public interface IPayoutProvider : IPaymentProvider
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The ids the provider gave it and its status.</returns>
     Task<PayoutSubmission> SubmitAsync(PayoutOrder order, MerchantCredentials credentials, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The state of a payout at the gateway, read from its API: the status, the transaction, what it charged and when it
+    /// applied it. Events only say that something changed; this is what this service trusts.
+    /// </summary>
+    /// <param name="credentials">The merchant account that pays.</param>
+    /// <param name="batchId">The id of the batch at the gateway.</param>
+    /// <param name="currency">ISO 4217 currency of the payout: the gateway's amounts are read in it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The state, normalized.</returns>
+    Task<ProviderPayoutState> GetPayoutStateAsync(MerchantCredentials credentials, string batchId, string currency, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What the daily limit of payouts still allows today, when the gateway has one.
+    /// </summary>
+    /// <param name="credentials">The merchant account that pays.</param>
+    /// <param name="currency">ISO 4217 currency of the answer: the tenant's.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The available amount, or null when the gateway does not tell it.</returns>
+    Task<Money?> GetDailyAvailableAsync(MerchantCredentials credentials, string currency, CancellationToken cancellationToken);
 
     /// <summary>
     /// Banks the provider can pay to.
@@ -115,11 +136,12 @@ public sealed record PayoutOrder(Guid PayoutId, Money Amount, PayoutBeneficiaryA
 /// <param name="LegalIdType">Type of the holder's document, in the provider's code.</param>
 /// <param name="LegalId">Number of the holder's document.</param>
 /// <param name="BankId">Bank, in the provider's code.</param>
-/// <param name="AccountType">Type of account, in the provider's code.</param>
+/// <param name="AccountType">Savings or checking; the adapter writes it in the provider's code.</param>
 /// <param name="AccountNumber">Account number.</param>
+/// <param name="IsLegalEntity">Whether the holder is a company and not a natural person.</param>
 /// <param name="Name">Holder of the account.</param>
-/// <param name="Email">Where the provider notifies the beneficiary.</param>
-public sealed record PayoutBeneficiaryAccount(string LegalIdType, string LegalId, string BankId, string AccountType, string AccountNumber, string Name, string Email)
+/// <param name="Email">Where the provider notifies the beneficiary; optional.</param>
+public sealed record PayoutBeneficiaryAccount(string LegalIdType, string LegalId, string BankId, AccountType AccountType, string AccountNumber, string Name, bool IsLegalEntity, string? Email)
 {
     /// <summary>
     /// Never prints the account number.
@@ -129,12 +151,21 @@ public sealed record PayoutBeneficiaryAccount(string LegalIdType, string LegalId
 }
 
 /// <summary>
-/// What the provider answered when it received a payout.
+/// What the provider answered when it received a payout: the batch it created, or why it refused to create it.
 /// </summary>
-/// <param name="BatchId">Id of the provider's batch.</param>
-/// <param name="TransactionId">Id of the transaction inside the batch, when the provider returns it.</param>
-/// <param name="Status">Normalized status.</param>
-public sealed record PayoutSubmission(string BatchId, string? TransactionId, PayoutStatus Status);
+/// <remarks>
+/// A refusal is an answer, not a failure of the call: the request was read and will not succeed as it is. What may succeed
+/// on a retry (the gateway down, a timeout) is thrown instead.
+/// </remarks>
+/// <param name="BatchId">Id of the provider's batch; null when it refused it.</param>
+/// <param name="RejectionReason">Why the provider refused it; null when it created the batch.</param>
+public sealed record PayoutSubmission(string? BatchId, string? RejectionReason)
+{
+    /// <summary>
+    /// Whether the provider created the batch.
+    /// </summary>
+    public bool Accepted => !string.IsNullOrWhiteSpace(BatchId);
+}
 
 /// <summary>
 /// A bank the provider can pay to.

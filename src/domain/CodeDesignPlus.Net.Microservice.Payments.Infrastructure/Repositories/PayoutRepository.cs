@@ -26,4 +26,19 @@ public class PayoutRepository(IServiceProvider serviceProvider, IOptions<MongoOp
 
         return await GetCollection<PayoutAggregate>().Find(filter).FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<List<PayoutAggregate>> GetOpenOlderThanAsync(Instant cutoff, int limit, CancellationToken cancellationToken)
+    {
+        // The open states are listed, not the closed ones: a new state does not enter the sweep by omission.
+        var open = new[] { PayoutStatus.Requested, PayoutStatus.AwaitingApproval, PayoutStatus.Processing };
+
+        var filter = Builders<PayoutAggregate>.Filter.In(x => x.Status, open)
+            & Builders<PayoutAggregate>.Filter.Lt(x => x.CreatedAt, cutoff);
+
+        return await GetCollection<PayoutAggregate>()
+            .Find(filter)
+            .SortBy(x => x.CreatedAt)
+            .Limit(limit)
+            .ToListAsync(cancellationToken);
+    }
 }

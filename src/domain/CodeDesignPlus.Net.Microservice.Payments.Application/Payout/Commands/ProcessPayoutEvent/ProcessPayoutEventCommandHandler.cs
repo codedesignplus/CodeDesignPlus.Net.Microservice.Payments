@@ -1,5 +1,6 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Services;
 using Microsoft.Extensions.Logging;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.ProcessPayoutEvent;
@@ -17,7 +18,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.P
 /// webhook still answers 200 so the gateway does not keep retrying something that will never be accepted.
 /// </para>
 /// </remarks>
-public class ProcessPayoutEventCommandHandler(IPayoutRepository payouts, IMerchantAccountRepository accounts, IMerchantCredentialsResolver credentialsResolver, IPaymentProviderFactory providers, ILogger<ProcessPayoutEventCommandHandler> logger) : ICommandHandler<ProcessPayoutEventCommand>
+public class ProcessPayoutEventCommandHandler(IPayoutRepository payouts, IMerchantAccountRepository accounts, IMerchantCredentialsResolver credentialsResolver, IPaymentProviderFactory providers, IPayoutSubmitter submitter, ILogger<ProcessPayoutEventCommandHandler> logger) : ICommandHandler<ProcessPayoutEventCommand>
 {
     public async ValueTask<Unit> Handle(ProcessPayoutEventCommand request, CancellationToken cancellationToken)
     {
@@ -62,6 +63,16 @@ public class ProcessPayoutEventCommandHandler(IPayoutRepository payouts, IMercha
 
         logger.LogInformation("Payouts event {Event} from {Provider} for payout {PayoutId} of tenant {Tenant} verified: status {Status}, transaction {TransactionId}.", notification.Event, gateway.Code, payout.Id, payout.Tenant, notification.Status, notification.TransactionId);
 
+        // The event only says that something changed: the state, the charges and the instant are read from the gateway.
+        // A payout whose creation answered a timeout is still requested here: sending it again finds its batch.
+        var connection = new PayoutConnection(account!, credentials, gateway);
+
+        var updated = payout.Status == PayoutStatus.Requested
+            ? await submitter.SubmitAsync(payout, connection, cancellationToken)
+            : await submitter.RefreshAsync(payout, connection, cancellationToken);
+
+        logger.LogInformation("Payout {PayoutId} of tenant {Tenant} is {Status} after the event {Event}.", updated.Id, updated.Tenant, updated.Status, notification.Event);
+
         return Unit.Value;
     }
 
@@ -71,7 +82,8 @@ public class ProcessPayoutEventCommandHandler(IPayoutRepository payouts, IMercha
         {
             var byReference = await payouts.FindAsync<PayoutAggregate>(payoutId, cancellationToken);
 
-            if (byReference is not null && string.Equals(byReference.Provider, gateway, StringComparison.OrdinalIgnoreCase))
+            // A payout not marked as sent yet has no gateway: its creation answered a timeout and the batch exists.
+            if (byReference is not null && (byReference.Provider is null || string.Equals(byReference.Provider, gateway, StringComparison.OrdinalIgnoreCase)))
             {
                 return byReference;
             }

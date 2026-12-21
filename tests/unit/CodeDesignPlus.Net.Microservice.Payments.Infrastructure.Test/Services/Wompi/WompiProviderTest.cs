@@ -429,6 +429,84 @@ public class WompiProviderTest
         Assert.Equal((true, MerchantAccountEnvironment.Production), (validation.IsValid, validation.Environment));
     }
 
+    [Fact]
+    public async Task GetPayoutStateAsync_TransactionApproved_IsCompletedWithTheChargesWompiReported()
+    {
+        // Arrange
+        UsePayout("TOTAL_PAYMENT", new WompiPayoutTransactionState { Id = "trx-1", Status = "APPROVED", AmountInCents = 50_000_000L, AppliedAt = DateTimeOffset.Parse("2026-12-22T15:00:00Z"), Fee = new WompiPayoutFee { FeeInCents = 184_900L, DynamicFeeInCents = 200_000L, VatInCents = 73_131L, GmfInCents = 205_832L, TotalInCents = 50_663_863L } });
+
+        // Act
+        var state = await Provider().GetPayoutStateAsync(PayoutsCredentials(), "batch-1", "COP", CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutStatus.Completed, "trx-1", 663_863L, 205_832L, Instant.FromUtc(2026, 12, 22, 15, 0)), (state.Status, state.TransactionId, state.Charges!.ChargesAmount(), state.Charges.TransactionTax.Amount, state.AppliedAt!.Value));
+    }
+
+    [Fact]
+    public async Task GetPayoutStateAsync_BatchWaitingForTheApprover_IsAwaitingApproval()
+    {
+        // Arrange
+        UsePayout("PENDING_APPROVAL", new WompiPayoutTransactionState { Id = "trx-1", Status = "PENDING", AmountInCents = 50_000_000L });
+
+        // Act
+        var state = await Provider().GetPayoutStateAsync(PayoutsCredentials(), "batch-1", "COP", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(PayoutStatus.AwaitingApproval, state.Status);
+    }
+
+    [Fact]
+    public async Task GetPayoutStateAsync_BatchNotApproved_IsFailedWithWompiStatus()
+    {
+        // Arrange
+        UsePayout("NOT_APPROVED", new WompiPayoutTransactionState { Id = "trx-1", Status = "PENDING", AmountInCents = 50_000_000L });
+
+        // Act
+        var state = await Provider().GetPayoutStateAsync(PayoutsCredentials(), "batch-1", "COP", CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutStatus.Failed, "NOT_APPROVED"), (state.Status, state.FailureReason));
+    }
+
+    [Fact]
+    public async Task SubmitAsync_RepeatedIdempotencyKey_FindsTheBatchByItsReference()
+    {
+        // Arrange
+        client.Setup(x => x.CreatePayoutAsync(It.IsAny<MerchantCredentials>(), It.IsAny<WompiPayoutRequest>(), PaymentId.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync(new WompiPayoutCreation(null, true, null));
+        client.Setup(x => x.GetPayoutTransactionsByReferenceAsync(It.IsAny<MerchantCredentials>(), PaymentId.ToString(), It.IsAny<CancellationToken>())).ReturnsAsync([new WompiPayoutTransactionState { Id = "trx-1", Payout = new WompiPayout { Id = "batch-1" } }]);
+
+        // Act
+        var submission = await Provider().SubmitAsync(PayoutOrder(), PayoutsCredentials(), CancellationToken.None);
+
+        // Assert
+        Assert.Equal("batch-1", submission.BatchId);
+    }
+
+    [Fact]
+    public async Task SubmitAsync_Supplier_SendsWompiCodesForDocumentAccountAndPersonType()
+    {
+        // Arrange
+        WompiPayoutRequest? sent = null;
+        client.Setup(x => x.CreatePayoutAsync(It.IsAny<MerchantCredentials>(), It.IsAny<WompiPayoutRequest>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Callback<MerchantCredentials, WompiPayoutRequest, string, CancellationToken>((_, request, _, _) => sent = request).ReturnsAsync(new WompiPayoutCreation("batch-1", false, null));
+
+        // Act
+        await Provider().SubmitAsync(PayoutOrder(), PayoutsCredentials(), CancellationToken.None);
+
+        // Assert
+        var transaction = sent!.Transactions.Single();
+        Assert.Equal(("NIT", "CORRIENTE", "JURIDICA", 50_000_000L, PaymentId.ToString()), (transaction.LegalIdType, transaction.AccountType, transaction.PersonType, transaction.Amount, transaction.Reference));
+    }
+
+    private void UsePayout(string batchStatus, WompiPayoutTransactionState transaction)
+    {
+        client.Setup(x => x.GetPayoutAsync(It.IsAny<MerchantCredentials>(), "batch-1", It.IsAny<CancellationToken>())).ReturnsAsync(new WompiPayout { Id = "batch-1", Status = batchStatus });
+        client.Setup(x => x.GetPayoutTransactionsAsync(It.IsAny<MerchantCredentials>(), "batch-1", It.IsAny<CancellationToken>())).ReturnsAsync([transaction]);
+    }
+
+    private static MerchantCredentials PayoutsCredentials() => WompiCredentials.Of(MerchantAccountEnvironment.Sandbox, WompiCredentials.Values("pub_test_tenant", "prv_test_tenant", "test_events_secret", "test_integrity_secret", "principal", "api-key", "payouts-events"), "WOMPI_ACCOUNT");
+
+    private static PayoutOrder PayoutOrder() => new(PaymentId, Money.FromLong(500_000_00L, "COP"), new PayoutBeneficiaryAccount("31", "900123456", "bank-1", AccountType.Checking, "123456789", "Aseo SAS", true, null));
+
     private WompiProvider Provider()
     {
         var options = Options.Create(new WompiOptions

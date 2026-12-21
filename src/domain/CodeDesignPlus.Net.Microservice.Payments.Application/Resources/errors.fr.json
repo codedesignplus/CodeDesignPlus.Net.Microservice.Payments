@@ -67,6 +67,11 @@
     "398": "La passerelle a refusé les identifiants des paiements aux tiers : vérifiez que vous les avez copiés en entier et du bon commerçant.",
     "399": "La passerelle n'a pas ce compte d'origine pour les paiements aux tiers : choisissez-en un parmi ceux qu'elle liste.",
     "400": "Connectez d'abord le compte d'encaissement à une passerelle : le minimum ne peut pas être inférieur à celui de la passerelle.",
-    "401": "La passerelle {0} ne fait pas de paiements aux tiers : laissez vides le tarif et le minimum des paiements aux tiers."
+    "401": "La passerelle {0} ne fait pas de paiements aux tiers : laissez vides le tarif et le minimum des paiements aux tiers.",
+    "405": "Le bénéficiaire ne peut pas recevoir de paiements par la passerelle : il est inactif ou sa banque n'est pas dans la liste de la passerelle.",
+    "406": "Le montant est inférieur au plus petit paiement accepté par la passerelle.",
+    "407": "Le solde du compte sur la passerelle ne couvre pas le paiement avec ses frais et taxes.",
+    "408": "La limite quotidienne de paiements de la passerelle ne permet pas ce paiement aujourd'hui.",
+    "409": "La banque ne figure pas dans la liste des banques de la passerelle."
   }
 }

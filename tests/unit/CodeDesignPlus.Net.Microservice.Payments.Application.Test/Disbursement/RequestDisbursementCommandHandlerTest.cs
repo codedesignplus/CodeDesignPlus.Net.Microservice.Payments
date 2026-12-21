@@ -119,5 +119,5 @@ public class RequestDisbursementCommandHandlerTest
 
     private RequestDisbursementCommand Command(long amount) => new(TestData.Tenant, Guid.NewGuid(), beneficiaryUserId, Money.FromLong(amount, "COP"));
 
-    private BeneficiaryAggregate Beneficiary() => BeneficiaryAggregate.Create(beneficiaryId, beneficiaryUserId, "1007", "Bancolombia", AccountType.Savings, "123456789", "CC", "1020304050", "Ana Restrepo", "CO", "COP", null, null, null, TestData.Tenant);
+    private BeneficiaryAggregate Beneficiary() => BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, beneficiaryUserId, TestData.BankAccount("CC", "1020304050", "Ana Restrepo"));
 }

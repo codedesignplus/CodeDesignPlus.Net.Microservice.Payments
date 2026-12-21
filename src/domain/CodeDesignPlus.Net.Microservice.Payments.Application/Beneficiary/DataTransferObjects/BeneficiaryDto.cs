@@ -17,7 +17,7 @@ public class BeneficiaryDto : IDtoBase
     /// The identifier of the user the account belongs to.
     /// </summary>
     /// <example>3f2504e0-4f89-41d3-9a0c-0305e82c3301</example>
-    public Guid UserId { get; set; }
+    public Guid? UserId { get; set; }
 
     /// <summary>
     /// The code of the bank, from the list of banks.
@@ -40,7 +40,10 @@ public class BeneficiaryDto : IDtoBase
     /// The number of the bank account.
     /// </summary>
     /// <example>04512345678</example>
-    public string AccountNumber { get; set; } = null!;
+    /// <summary>
+    /// The last four characters of the account number behind a mask; the number itself is sealed and never answered.
+    /// </summary>
+    public string AccountNumberHint { get; set; } = null!;
 
     /// <summary>
     /// The type of identity document of the account holder.
@@ -59,6 +62,22 @@ public class BeneficiaryDto : IDtoBase
     /// </summary>
     /// <example>María Fernanda Gómez Rojas</example>
     public string HolderName { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the holder is a company and not a natural person.
+    /// </summary>
+    public bool IsLegalEntity { get; set; }
+
+    /// <summary>
+    /// Where the gateway notifies the holder; optional.
+    /// </summary>
+    public string? Email { get; set; }
+
+    /// <summary>
+    /// The gateway whose list of banks the bank comes from; null when it was written by hand and the beneficiary cannot be
+    /// paid through a gateway until it is edited.
+    /// </summary>
+    public string? Provider { get; set; }
 
     /// <summary>
     /// The country of the account, as an ISO 3166-1 alpha-2 code.

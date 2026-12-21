@@ -68,6 +68,47 @@ public class PaymentGatewayCountryAggregate(Guid id) : AggregateRootBase(id)
     public string? InstructionsUrl { get; private set; }
 
     /// <summary>
+    /// The tax on the financial movement the gateway withholds on each payout, in basis points; null when there is none.
+    /// </summary>
+    /// <remarks>Loose member (rule 31): the entries stored before it read as null and the seed completes them.</remarks>
+    public int? PayoutTransactionTaxBasisPoints { get; private set; }
+
+    /// <summary>
+    /// Estimates the tax on the financial movement of a payout that takes <paramref name="debited"/> out of the account.
+    /// </summary>
+    /// <param name="debited">What leaves the account before the tax.</param>
+    /// <returns>The estimate, zero when there is no such tax.</returns>
+    public Money EstimateTransactionTax(Money debited)
+    {
+        ArgumentNullException.ThrowIfNull(debited);
+
+        var basisPoints = PayoutTransactionTaxBasisPoints ?? 0;
+
+        return Money.FromLong((long)Math.Round(debited.Amount * (decimal)basisPoints / 10_000m, MidpointRounding.AwayFromZero), debited.Currency);
+    }
+
+    /// <summary>
+    /// Completes, from the seed, what an entry stored before a field existed does not have. Never overwrites what is set.
+    /// </summary>
+    /// <param name="seeded">The terms of the seed.</param>
+    /// <returns><see langword="true"/> when something was completed.</returns>
+    public bool CompleteFrom(PaymentGatewayCountryTerms seeded)
+    {
+        ArgumentNullException.ThrowIfNull(seeded);
+
+        if (PayoutTransactionTaxBasisPoints is not null || seeded.PayoutTransactionTaxBasisPoints is null || PayoutFee is null)
+        {
+            return false;
+        }
+
+        PayoutTransactionTaxBasisPoints = seeded.PayoutTransactionTaxBasisPoints;
+        UpdatedBy = CodeDesignPlus.Net.Core.Abstractions.Users.SystemUser.Id;
+        UpdatedAt = SystemClock.Instance.GetCurrentInstant();
+
+        return true;
+    }
+
+    /// <summary>
     /// The id of the entry of a gateway in a country and a currency: always the same for the same key, so the seed finds
     /// what it already created.
     /// </summary>
@@ -160,6 +201,7 @@ public class PaymentGatewayCountryAggregate(Guid id) : AggregateRootBase(id)
         MinimumCollectAmount = terms.MinimumCollectAmount;
         MinimumPayoutAmount = terms.MinimumPayoutAmount;
         InstructionsUrl = string.IsNullOrWhiteSpace(terms.InstructionsUrl) ? null : terms.InstructionsUrl.Trim();
+        PayoutTransactionTaxBasisPoints = terms.PayoutFee is null ? null : terms.PayoutTransactionTaxBasisPoints;
     }
 
     private static void Validate(string currency, PaymentGatewayCountryTerms terms)
@@ -188,5 +230,6 @@ public class PaymentGatewayCountryAggregate(Guid id) : AggregateRootBase(id)
         var validUrl = string.IsNullOrWhiteSpace(terms.InstructionsUrl) || (Uri.TryCreate(terms.InstructionsUrl.Trim(), UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps);
 
         DomainGuard.IsFalse(validUrl, Errors.PaymentGatewayCountryInstructionsUrlIsInvalid);
+        DomainGuard.IsTrue(terms.PayoutTransactionTaxBasisPoints is < 0 or > 10_000, Errors.PaymentGatewayCountryTransactionTaxIsInvalid);
     }
 }

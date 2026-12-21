@@ -1,3 +1,4 @@
+using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Domain;
@@ -85,6 +86,31 @@ public class PayoutAggregate(Guid id) : AggregateRootBase(id), IVersionedAggrega
     public string? FailureReason { get; private set; }
 
     /// <summary>
+    /// When it was sent to the gateway; null while it was not.
+    /// </summary>
+    public Instant? SubmittedAt { get; private set; }
+
+    /// <summary>
+    /// When the gateway applied it (the approval instant), once completed.
+    /// </summary>
+    public Instant? CompletedAt { get; private set; }
+
+    /// <summary>
+    /// When it failed, once failed.
+    /// </summary>
+    public Instant? FailedAt { get; private set; }
+
+    /// <summary>
+    /// What the gateway charged for it, as it reported it; null until it reports it.
+    /// </summary>
+    public PayoutCharges? Charges { get; private set; }
+
+    /// <summary>
+    /// Whether it is still waiting for the gateway: requested, sent or approved, but not decided.
+    /// </summary>
+    public bool IsOpen => Status is PayoutStatus.Requested or PayoutStatus.AwaitingApproval or PayoutStatus.Processing;
+
+    /// <summary>
     /// Registers the request of a payout.
     /// </summary>
     /// <param name="id">Id generated once by the calling module.</param>
@@ -130,4 +156,101 @@ public class PayoutAggregate(Guid id) : AggregateRootBase(id), IVersionedAggrega
 
         return aggregate;
     }
+
+    /// <summary>
+    /// Records that the gateway received the payout, with the id of its batch.
+    /// </summary>
+    /// <param name="provider">Code of the gateway.</param>
+    /// <param name="batchId">Id of the batch at the gateway.</param>
+    /// <returns><see langword="false"/> when it was already recorded: a retry changes nothing.</returns>
+    public bool MarkSubmitted(string provider, string batchId)
+    {
+        DomainGuard.IsNullOrEmpty(provider, Errors.PaymentProviderIsRequired);
+        DomainGuard.IsNullOrEmpty(batchId, Errors.PayoutBatchIdIsRequired);
+
+        if (SubmittedAt is not null)
+        {
+            return false;
+        }
+
+        Provider = provider;
+        ProviderBatchId = batchId;
+        SubmittedAt = SystemClock.Instance.GetCurrentInstant();
+        Status = PayoutStatus.Processing;
+        UpdatedAt = SubmittedAt;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Applies the state the gateway reports. A final state publishes the outcome once; a decided payout never changes.
+    /// </summary>
+    /// <param name="state">The state as the gateway reports it.</param>
+    /// <returns><see langword="false"/> when nothing changed: the event was repeated or the payout was already decided.</returns>
+    /// <remarks>
+    /// The gateway sends the batch and the transaction events in any order and repeats them; the reconciliation job reads
+    /// the same state. Only a move forward counts: a payout waiting for approval may be processed, approved or failed; a
+    /// completed or failed one stays as it is.
+    /// </remarks>
+    public bool ApplyProviderState(ProviderPayoutState state)
+    {
+        DomainGuard.IsNull(state, Errors.PayoutStateIsRequired);
+
+        if (!IsOpen || state.Status == PayoutStatus.Requested)
+        {
+            return false;
+        }
+
+        var now = SystemClock.Instance.GetCurrentInstant();
+
+        if (!string.IsNullOrWhiteSpace(state.TransactionId))
+        {
+            ProviderTransactionId = state.TransactionId;
+        }
+
+        if (state.Charges is not null)
+        {
+            Charges = state.Charges;
+        }
+
+        switch (state.Status)
+        {
+            case PayoutStatus.Completed:
+                Status = PayoutStatus.Completed;
+                CompletedAt = state.AppliedAt ?? now;
+                UpdatedAt = now;
+
+                AddEvent(PayoutCompletedDomainEvent.Create(Id, Tenant, Module, ReferenceId, Purpose, Provider!, ProviderTransactionId, Amount, Charges, CompletedAt.Value));
+
+                return true;
+
+            case PayoutStatus.Failed:
+                Status = PayoutStatus.Failed;
+                FailedAt = now;
+                FailureReason = string.IsNullOrWhiteSpace(state.FailureReason) ? null : state.FailureReason.Trim();
+                UpdatedAt = now;
+
+                AddEvent(PayoutFailedDomainEvent.Create(Id, Tenant, Module, ReferenceId, Purpose, Provider, ProviderTransactionId, Amount, FailureReason, Charges, now));
+
+                return true;
+
+            default:
+                if (Status == state.Status)
+                {
+                    return false;
+                }
+
+                Status = state.Status;
+                UpdatedAt = now;
+
+                return true;
+        }
+    }
+
+    /// <summary>
+    /// The gateway refused the payout when it was sent: nothing left the account and no batch exists.
+    /// </summary>
+    /// <param name="reason">Why, as the gateway said it.</param>
+    /// <returns><see langword="false"/> when the payout was already decided.</returns>
+    public bool FailOnSubmission(string? reason) => ApplyProviderState(new ProviderPayoutState(PayoutStatus.Failed, null, null, null, reason));
 }

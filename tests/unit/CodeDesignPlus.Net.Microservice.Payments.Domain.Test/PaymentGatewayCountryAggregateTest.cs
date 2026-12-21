@@ -90,6 +90,45 @@ public class PaymentGatewayCountryAggregateTest
         Assert.Equal((true, false), (entry.IsDeleted, entry.IsActive));
     }
 
+    [Fact]
+    public void CompleteFrom_EntryStoredBeforeTheTransactionTax_TakesTheSeededOne()
+    {
+        // Arrange: an entry created before the field existed reads it as null (rule 25).
+        var entry = PaymentGatewayCountryAggregate.Create(Guid.NewGuid(), "Wompi", "CO", "COP", Terms(), User);
+
+        // Act
+        var completed = entry.CompleteFrom(Terms() with { PayoutTransactionTaxBasisPoints = 40 });
+
+        // Assert
+        Assert.Equal((true, 40), (completed, entry.PayoutTransactionTaxBasisPoints));
+    }
+
+    [Fact]
+    public void CompleteFrom_TransactionTaxAlreadySet_KeepsWhatTheSuperAdminWrote()
+    {
+        // Arrange
+        var entry = PaymentGatewayCountryAggregate.Create(Guid.NewGuid(), "Wompi", "CO", "COP", Terms() with { PayoutTransactionTaxBasisPoints = 0 }, User);
+
+        // Act
+        var completed = entry.CompleteFrom(Terms() with { PayoutTransactionTaxBasisPoints = 40 });
+
+        // Assert
+        Assert.Equal((false, 0), (completed, entry.PayoutTransactionTaxBasisPoints));
+    }
+
+    [Fact]
+    public void EstimateTransactionTax_FourPerThousand_RoundsToTheMinorUnit()
+    {
+        // Arrange
+        var entry = PaymentGatewayCountryAggregate.Create(Guid.NewGuid(), "Wompi", "CO", "COP", Terms() with { PayoutTransactionTaxBasisPoints = 40 }, User);
+
+        // Act
+        var tax = entry.EstimateTransactionTax(Money.FromLong(50_458_031L, "COP"));
+
+        // Assert
+        Assert.Equal(201_832L, tax.Amount);
+    }
+
     private static PaymentGatewayCountryTerms Terms() => new(
         true,
         ProviderFeeSchedule.Create(ProviderFeeRate.Create(265, Money.FromLong(70_000, "COP"), 1900), [new PaymentMethodFeeRate("BANCOLOMBIA_QR", ProviderFeeRate.Create(100, Money.FromLong(0, "COP"), 1900))]),

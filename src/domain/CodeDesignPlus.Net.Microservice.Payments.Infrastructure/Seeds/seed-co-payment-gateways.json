@@ -11,6 +11,7 @@
     "PayoutFee": { "RateBasisPoints": 40, "FixedAmountMinor": 184900, "TaxRateBasisPoints": 1900 },
     "MinimumCollectAmountMinor": 150000,
     "MinimumPayoutAmountMinor": 100,
+    "PayoutTransactionTaxBasisPoints": 40,
     "InstructionsUrl": "https://docs.wompi.co/docs/colombia/inicio-rapido/"
   }
 ]

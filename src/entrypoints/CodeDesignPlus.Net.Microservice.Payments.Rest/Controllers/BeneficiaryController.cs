@@ -7,12 +7,14 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.DataTrans
 using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetAllBeneficiaries;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetBeneficiaryById;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetBeneficiaryByUserId;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetPayoutBanks;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 
 /// <summary>
-/// Beneficiaries: the bank accounts the money collected for a user is paid out to. Each beneficiary belongs to the
-/// tenant of the request and to one user.
+/// Beneficiaries: the bank accounts a payout of the tenant reaches. Each beneficiary belongs to the tenant of the request
+/// and either to one user or, without a user, to a party the calling product knows (a supplier). The account number is
+/// sealed and never answered back: only its last four characters.
 /// </summary>
 /// <param name="mediator">Mediator instance for sending commands and queries.</param>
 /// <param name="mapper">Mapper instance for mapping between DTOs and commands.</param>
@@ -37,6 +39,26 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     public async Task<IActionResult> GetAll([FromQuery] C.Criteria criteria, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetAllBeneficiariesQuery(criteria), cancellationToken);
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Lists the banks a beneficiary can be paid at
+    /// </summary>
+    /// <remarks>
+    /// The banks of the gateway the tenant pays third parties through, read live from it; <c>BankCode</c> of a beneficiary
+    /// takes the <c>id</c> of one of them. Without payments to third parties connected, <c>provider</c> is null and the
+    /// list is empty: the bank is written by hand and the beneficiary cannot be paid through a gateway.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The gateway and its banks.</returns>
+    [HttpGet("banks")]
+    [Description("Consultar los bancos de la pasarela para los beneficiarios")]
+    [ProducesResponseType<PayoutBanksDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPayoutBanks(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetPayoutBanksQuery(), cancellationToken);
 
         return Ok(result);
     }

@@ -1,4 +1,5 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.DataTransferObjects;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Services;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.RequestPayout;
@@ -19,7 +20,15 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.R
 /// <param name="Amount">Amount to pay.</param>
 /// <param name="Description">What is being paid.</param>
 /// <param name="RequestedBy">User who asked for the payout.</param>
-public record RequestPayoutCommand(Guid Id, Guid Tenant, string Module, Guid ReferenceId, PayoutPurpose Purpose, Guid BeneficiaryId, Money Amount, string Description, Guid RequestedBy) : ICommand<PayoutDto>;
+public record RequestPayoutCommand(Guid Id, Guid Tenant, string Module, Guid ReferenceId, PayoutPurpose Purpose, Guid BeneficiaryId, Money Amount, string Description, Guid RequestedBy) : ICommand<PayoutRequestResult>;
+
+/// <summary>
+/// What a payout request ended in: the payout, or why it was not created.
+/// </summary>
+/// <param name="Payout">The payout; null when rejected.</param>
+/// <param name="Rejection">Why it was not created; <see cref="PayoutRejection.None"/> when it was.</param>
+/// <param name="Error">The error that explains the rejection.</param>
+public sealed record PayoutRequestResult(PayoutDto? Payout, PayoutRejection Rejection, CodeDesignPlus.Net.Exceptions.Error? Error);
 
 public class RequestPayoutCommandValidator : AbstractValidator<RequestPayoutCommand>
 {

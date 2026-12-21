@@ -47,7 +47,43 @@ public interface IWompiClient
     /// <param name="idempotencyKey">Repeating the call with the same key does not pay twice.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The batch as Wompi registered it.</returns>
-    Task<WompiPayoutBatch> CreatePayoutAsync(MerchantCredentials credentials, WompiPayoutRequest request, string idempotencyKey, CancellationToken cancellationToken);
+    Task<WompiPayoutCreation> CreatePayoutAsync(MerchantCredentials credentials, WompiPayoutRequest request, string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads a batch of payouts (<c>GET /payouts/{id}</c>).
+    /// </summary>
+    /// <param name="credentials">The merchant account that pays.</param>
+    /// <param name="batchId">Id of the batch.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The batch.</returns>
+    Task<WompiPayout> GetPayoutAsync(MerchantCredentials credentials, string batchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads every transaction of a batch (<c>GET /payouts/{id}/transactions</c>), page after page.
+    /// </summary>
+    /// <param name="credentials">The merchant account that pays.</param>
+    /// <param name="batchId">Id of the batch.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The transactions.</returns>
+    Task<IReadOnlyList<WompiPayoutTransactionState>> GetPayoutTransactionsAsync(MerchantCredentials credentials, string batchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finds the transactions sent with a reference (<c>GET /transactions/{reference}</c>): the way back to a batch whose
+    /// creation answered a timeout or a repeated idempotency key.
+    /// </summary>
+    /// <param name="credentials">The merchant account that pays.</param>
+    /// <param name="reference">Our reference: the id of the payout.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The transactions, with their batch.</returns>
+    Task<IReadOnlyList<WompiPayoutTransactionState>> GetPayoutTransactionsByReferenceAsync(MerchantCredentials credentials, string reference, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads the daily limit of payouts and what is left of it (<c>GET /limits</c>).
+    /// </summary>
+    /// <param name="credentials">The merchant account that pays.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The limits.</returns>
+    Task<WompiPayoutLimits?> GetPayoutLimitsAsync(MerchantCredentials credentials, CancellationToken cancellationToken);
 
     /// <summary>
     /// The banks Wompi can pay to.
@@ -112,6 +148,10 @@ public sealed class WompiClient(IHttpClientFactory httpClientFactory, IOptions<W
     /// Name of the HTTP client registered for Wompi.
     /// </summary>
     public const string HttpClientName = "Wompi";
+
+    // A batch of Kappali carries one transaction; these bound the reading of a batch that would not.
+    private const int PayoutTransactionsPageSize = 50;
+    private const int MaxPayoutTransactionPages = 20;
 
     /// <inheritdoc/>
     public async Task<WompiMerchant?> GetMerchantAsync(string publicKey, CancellationToken cancellationToken)
@@ -189,7 +229,7 @@ public sealed class WompiClient(IHttpClientFactory httpClientFactory, IOptions<W
     }
 
     /// <inheritdoc/>
-    public async Task<WompiPayoutBatch> CreatePayoutAsync(MerchantCredentials credentials, WompiPayoutRequest request, string idempotencyKey, CancellationToken cancellationToken)
+    public async Task<WompiPayoutCreation> CreatePayoutAsync(MerchantCredentials credentials, WompiPayoutRequest request, string idempotencyKey, CancellationToken cancellationToken)
     {
         logger.LogInformation("Sending payouts batch {Reference} to Wompi: {Batch}", request.Reference, ProviderLogPayload.Serialize(request));
 
@@ -206,15 +246,109 @@ public sealed class WompiClient(IHttpClientFactory httpClientFactory, IOptions<W
         await EnsureAvailableAsync(response, cancellationToken);
         EnsureKeysAccepted(response);
 
-        InfrastructureGuard.IsFalse(response.IsSuccessStatusCode, Errors.PaymentGatewayRejectedTheRequest);
-
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        // The idempotency key was used: the batch exists and is found by its reference (EXC_022, sandbox 21-dic-2026).
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            return new WompiPayoutCreation(null, true, null);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = TryDeserialize<WompiPayoutError>(body);
+
+            logger.LogWarning("Wompi refused the payouts batch {Reference}: {Status} {Code} {Message}", request.Reference, (int)response.StatusCode, error?.Code, error?.Message);
+
+            return new WompiPayoutCreation(null, false, string.Join(" ", new[] { error?.Code, error?.Message }.Where(x => !string.IsNullOrWhiteSpace(x))).Trim() is { Length: > 0 } reason ? reason : ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         var batch = JsonSerializer.Deserialize<WompiResponse<WompiPayoutBatch>>(body)?.Data;
 
-        InfrastructureGuard.IsNull(batch, Errors.PaymentGatewayRejectedTheRequest);
+        InfrastructureGuard.IsNullOrEmpty(batch?.Id, Errors.PaymentGatewayRejectedTheRequest);
 
-        return batch!;
+        return new WompiPayoutCreation(batch!.Id, false, null);
+    }
+
+    /// <inheritdoc/>
+    public async Task<WompiPayout> GetPayoutAsync(MerchantCredentials credentials, string batchId, CancellationToken cancellationToken)
+    {
+        var body = await GetPayoutsAsync(credentials, $"payouts/{Uri.EscapeDataString(batchId)}", cancellationToken);
+
+        var payout = JsonSerializer.Deserialize<WompiResponse<WompiPayout>>(body)?.Data;
+
+        InfrastructureGuard.IsNull(payout, Errors.PaymentGatewayRejectedTheRequest);
+
+        return payout!;
+    }
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<WompiPayoutTransactionState>> GetPayoutTransactionsAsync(MerchantCredentials credentials, string batchId, CancellationToken cancellationToken) => GetTransactionPagesAsync(credentials, $"payouts/{Uri.EscapeDataString(batchId)}/transactions", cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<WompiPayoutTransactionState>> GetPayoutTransactionsByReferenceAsync(MerchantCredentials credentials, string reference, CancellationToken cancellationToken) => GetTransactionPagesAsync(credentials, $"transactions/{Uri.EscapeDataString(reference)}", cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<WompiPayoutLimits?> GetPayoutLimitsAsync(MerchantCredentials credentials, CancellationToken cancellationToken)
+    {
+        var body = await GetPayoutsAsync(credentials, "limits", cancellationToken);
+
+        return JsonSerializer.Deserialize<WompiResponse<WompiPayoutLimits>>(body)?.Data;
+    }
+
+    private async Task<IReadOnlyList<WompiPayoutTransactionState>> GetTransactionPagesAsync(MerchantCredentials credentials, string path, CancellationToken cancellationToken)
+    {
+        var transactions = new List<WompiPayoutTransactionState>();
+
+        // A batch of Kappali has one transaction; the pages are read anyway, with a stop against a page that never ends.
+        for (var page = 1; page <= MaxPayoutTransactionPages; page++)
+        {
+            var body = await GetPayoutsAsync(credentials, $"{path}?page={page}&limit={PayoutTransactionsPageSize}", cancellationToken);
+
+            var data = JsonSerializer.Deserialize<WompiResponse<WompiPayoutTransactionPage>>(body)?.Data;
+
+            if (data is null || data.Records.Count == 0)
+            {
+                break;
+            }
+
+            transactions.AddRange(data.Records);
+
+            if (page >= data.Pages)
+            {
+                break;
+            }
+        }
+
+        return transactions;
+    }
+
+    private async Task<string> GetPayoutsAsync(MerchantCredentials credentials, string path, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Get, Payouts(credentials, path));
+
+        AddPayoutsHeaders(message, credentials);
+
+        using var response = await SendAsync(message, cancellationToken);
+
+        await EnsureAvailableAsync(response, cancellationToken);
+        EnsureKeysAccepted(response);
+
+        InfrastructureGuard.IsFalse(response.IsSuccessStatusCode, Errors.PaymentGatewayRejectedTheRequest);
+
+        return await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+
+    private static T? TryDeserialize<T>(string body) where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(body);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <inheritdoc/>

@@ -17,7 +17,15 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.PaymentGatewayCou
 /// <param name="MinimumCollectAmount">The smallest payment the gateway accepts, in major units, greater than 0.</param>
 /// <param name="MinimumPayoutAmount">The smallest payout the gateway accepts, in major units, greater than 0. Leave it out when the gateway does not pay third parties.</param>
 /// <param name="InstructionsUrl">An https link where the gateway explains how to open the merchant and get the credentials. Optional.</param>
-public sealed record PaymentGatewayCountryTermsInput(bool IsOffered, ProviderFeeRateInput CollectFee, List<PaymentMethodFeeRateInput>? CollectFeesByPaymentMethod, ProviderFeeRateInput? PayoutFee, MoneyInput MinimumCollectAmount, MoneyInput? MinimumPayoutAmount, string? InstructionsUrl);
+public sealed record PaymentGatewayCountryTermsInput(bool IsOffered, ProviderFeeRateInput CollectFee, List<PaymentMethodFeeRateInput>? CollectFeesByPaymentMethod, ProviderFeeRateInput? PayoutFee, MoneyInput MinimumCollectAmount, MoneyInput? MinimumPayoutAmount, string? InstructionsUrl)
+{
+    /// <summary>
+    /// The tax on the financial movement the gateway withholds on each payout, as a percentage (0.4 for Colombia's
+    /// 4×1000); optional, only with a payout rate.
+    /// </summary>
+    /// <example>0.4</example>
+    public decimal? PayoutTransactionTaxPercentage { get; init; }
+}
 
 /// <summary>
 /// Validator of the terms of a gateway in a country.
@@ -42,6 +50,7 @@ public sealed class PaymentGatewayCountryTermsInputValidator : AbstractValidator
         RuleFor(x => x.MinimumPayoutAmount!.Amount).GreaterThan(0m).When(x => x.MinimumPayoutAmount is not null);
         RuleFor(x => x.MinimumPayoutAmount!.Currency).NotEmpty().Length(3).When(x => x.MinimumPayoutAmount is not null);
         RuleFor(x => x.InstructionsUrl).MaximumLength(500);
+        RuleFor(x => x.PayoutTransactionTaxPercentage).InclusiveBetween(0m, 100m).When(x => x.PayoutTransactionTaxPercentage is not null);
     }
 
     private sealed class RateValidator : AbstractValidator<ProviderFeeRateInput>
@@ -76,7 +85,7 @@ public static class PaymentGatewayCountryTermsReader
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        var hasPayoutTerms = input.PayoutFee is not null || input.MinimumPayoutAmount is not null;
+        var hasPayoutTerms = input.PayoutFee is not null || input.MinimumPayoutAmount is not null || input.PayoutTransactionTaxPercentage is not null;
 
         // What the gateway cannot do is not offered (rule 42): a payout rate of a gateway without payouts would show a
         // price for a service no screen can use.
@@ -94,7 +103,10 @@ public static class PaymentGatewayCountryTermsReader
         var minimumCollect = await MoneyAsync(input.MinimumCollectAmount, currencyGrpc, cancellationToken);
         var minimumPayout = input.MinimumPayoutAmount is null ? null : await MoneyAsync(input.MinimumPayoutAmount, currencyGrpc, cancellationToken);
 
-        return new PaymentGatewayCountryTerms(input.IsOffered, collectFees, payoutFee, minimumCollect, minimumPayout, input.InstructionsUrl);
+        return new PaymentGatewayCountryTerms(input.IsOffered, collectFees, payoutFee, minimumCollect, minimumPayout, input.InstructionsUrl)
+        {
+            PayoutTransactionTaxBasisPoints = input.PayoutTransactionTaxPercentage is { } percentage ? BasisPoints.FromPercentage(percentage) : null
+        };
     }
 
     private static async Task<ProviderFeeRate> RateAsync(ProviderFeeRateInput input, ICurrencyGrpc currencyGrpc, CancellationToken cancellationToken)

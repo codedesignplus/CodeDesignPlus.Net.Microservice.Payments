@@ -15,4 +15,4 @@ Services/Payu/Options/PayuOptions.cs:9:    private readonly string[] CurrenciesS
 # Los filtros from_date y until_date de Wompi reciben un día sin zona, y todas las fechas que devuelve están en UTC. El
 # día de un instante en UTC es aquí el contrato del tercero, no el calendario de una copropiedad ni un respaldo de su
 # zona (Kappali pendings/793). Si Wompi cambia la zona de sus filtros, esta línea cambia con ella.
-Wompi/WompiProvider.cs:490:    private static LocalDate UtcDay(Instant instant) => instant.InUtc().Date;
+Wompi/WompiProvider.cs:583:    private static LocalDate UtcDay(Instant instant) => instant.InUtc().Date;

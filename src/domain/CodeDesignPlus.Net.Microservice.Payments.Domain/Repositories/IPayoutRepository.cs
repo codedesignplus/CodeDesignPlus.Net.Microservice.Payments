@@ -21,4 +21,13 @@ public interface IPayoutRepository : IRepositoryBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The payout, or null when none has that batch.</returns>
     Task<PayoutAggregate?> FindByProviderBatchIdAsync(string provider, string batchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The payouts still open (requested, waiting for an approver or moving) created before an instant, oldest first.
+    /// </summary>
+    /// <param name="cutoff">Only the ones created before it: the gateway's event usually closes them first.</param>
+    /// <param name="limit">How many at most.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The open payouts.</returns>
+    Task<List<PayoutAggregate>> GetOpenOlderThanAsync(Instant cutoff, int limit, CancellationToken cancellationToken);
 }

@@ -44,10 +44,11 @@ public class PaymentGatewayCountrySeedServiceTest
     }
 
     [Fact]
-    public async Task SeedAsync_EntryAlreadyStored_IsNotTouched()
+    public async Task SeedAsync_EntryAlreadyStored_IsNotCreatedAgain()
     {
         // Arrange
-        repository.Setup(x => x.ExistsAsync<PaymentGatewayCountryAggregate>(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var stored = Stored(payoutTransactionTax: 40);
+        repository.Setup(x => x.FindAsync<PaymentGatewayCountryAggregate>(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(stored);
 
         // Act
         var inserted = await Service().SeedAsync(repository.Object, PaymentGatewayCountrySeedService.Load("co"), CancellationToken.None);
@@ -55,6 +56,29 @@ public class PaymentGatewayCountrySeedServiceTest
         // Assert
         Assert.Equal(0, inserted);
         repository.Verify(x => x.CreateIfAbsentAsync(It.IsAny<PaymentGatewayCountryAggregate>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(x => x.UpdateAsync(It.IsAny<PaymentGatewayCountryAggregate>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SeedAsync_EntryStoredBeforeTheTransactionTax_CompletesItByKey()
+    {
+        // Arrange: rule 25, what the seed gained reaches the entry already stored.
+        var stored = Stored(payoutTransactionTax: null);
+        repository.Setup(x => x.FindAsync<PaymentGatewayCountryAggregate>(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(stored);
+
+        // Act
+        await Service().SeedAsync(repository.Object, PaymentGatewayCountrySeedService.Load("co"), CancellationToken.None);
+
+        // Assert
+        Assert.Equal(40, stored.PayoutTransactionTaxBasisPoints);
+        repository.Verify(x => x.UpdateAsync(stored, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private static PaymentGatewayCountryAggregate Stored(int? payoutTransactionTax)
+    {
+        var seed = PaymentGatewayCountrySeedService.Load("co").Single();
+
+        return PaymentGatewayCountryAggregate.Create(PaymentGatewayCountryAggregate.IdFor(seed.Gateway, seed.Country, seed.Currency), seed.Gateway, seed.Country, seed.Currency, seed.ToTerms() with { PayoutTransactionTaxBasisPoints = payoutTransactionTax }, Guid.NewGuid());
     }
 
     [Fact]

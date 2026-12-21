@@ -60,6 +60,12 @@ public class PaymentGatewayCountryDto
     public Money? MinimumPayoutAmount { get; set; }
 
     /// <summary>
+    /// The tax on the financial movement the gateway withholds on each payout, as a percentage; null when there is none.
+    /// </summary>
+    /// <example>0.4</example>
+    public decimal? PayoutTransactionTaxPercentage { get; set; }
+
+    /// <summary>
     /// Where the gateway explains how to open the merchant and get the credentials.
     /// </summary>
     /// <example>https://docs.wompi.co/docs/colombia/inicio-rapido/</example>
@@ -91,6 +97,7 @@ public class PaymentGatewayCountryDto
         PayoutFee = entry.PayoutFee is null ? null : ProviderFeeRateDto.From(entry.PayoutFee),
         MinimumCollectAmount = entry.MinimumCollectAmount,
         MinimumPayoutAmount = entry.MinimumPayoutAmount,
+        PayoutTransactionTaxPercentage = entry.PayoutTransactionTaxBasisPoints is { } basisPoints ? basisPoints / 100m : null,
         InstructionsUrl = entry.InstructionsUrl,
         CreatedAt = entry.CreatedAt,
         UpdatedAt = entry.UpdatedAt

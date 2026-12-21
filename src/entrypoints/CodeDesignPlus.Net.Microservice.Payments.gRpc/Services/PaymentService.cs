@@ -6,6 +6,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetPa
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.RequestPayout;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Queries.GetPayout;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Queries.QuotePayout;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services;
 using CodeDesignPlus.Net.ValueObjects.Financial;
@@ -93,34 +94,116 @@ public class PaymentService(IMediator mediator, IMapper mapper) : Payment.Paymen
         return response;
     }
 
+    /// <summary>
+    /// Pays a third party out of the tenant's collection account (pendings/660, B2.2).
+    /// </summary>
+    /// <remarks>
+    /// What the gateway cannot pay now is the answer, with its reason and its message in every language of the catalog,
+    /// and creates nothing; what may succeed on a retry (the gateway or the Vault down) is thrown, and the caller retries
+    /// with the same id. A payout the gateway refused once created answers its status failed with the gateway's reason.
+    /// </remarks>
+    /// <param name="request">The payout.</param>
+    /// <param name="context">The call context.</param>
+    /// <returns>The payout and its status, or the rejection.</returns>
     [AllowAnonymous]
     public override async Task<RequestPayoutResponse> RequestPayout(RequestPayoutRequest request, ServerCallContext context)
     {
-        InfrastructureGuard.IsFalse(Guid.TryParse(request.Id, out var id), Errors.InvalidId);
-        InfrastructureGuard.IsFalse(Guid.TryParse(request.Tenant, out var tenant), Errors.InvalidId);
-        InfrastructureGuard.IsFalse(Guid.TryParse(request.ReferenceId, out var referenceId), Errors.InvalidId);
-        InfrastructureGuard.IsFalse(Guid.TryParse(request.BeneficiaryId, out var beneficiaryId), Errors.InvalidId);
-        InfrastructureGuard.IsFalse(Guid.TryParse(request.RequestedBy, out var requestedBy), Errors.InvalidId);
-        InfrastructureGuard.IsNull(request.Amount, Errors.InvalidId);
-
-        var command = new RequestPayoutCommand(
-            id,
-            tenant,
-            request.Module,
-            referenceId,
-            (Domain.Enums.PayoutPurpose)(int)request.Purpose,
-            beneficiaryId,
-            Money.FromLong(request.Amount.Value, request.Amount.Currency),
-            request.Description,
-            requestedBy);
-
-        var payout = await mediator.Send(command, context.CancellationToken);
-
-        return new RequestPayoutResponse
+        if (!Guid.TryParse(request.Id, out var id) || !Guid.TryParse(request.Tenant, out var tenant) || !Guid.TryParse(request.ReferenceId, out var referenceId) || !Guid.TryParse(request.BeneficiaryId, out var beneficiaryId) || !Guid.TryParse(request.RequestedBy, out var requestedBy) || request.Amount is null || string.IsNullOrWhiteSpace(request.Amount.Currency))
         {
-            PayoutId = payout.Id.ToString(),
-            Status = (PayoutStatus)(int)payout.Status
+            return PayoutRejected(new RequestPayoutResponse(), PayoutRejection.InvalidRequest, Application.Errors.InvalidRequest);
+        }
+
+        var command = new RequestPayoutCommand(id, tenant, request.Module, referenceId, (Domain.Enums.PayoutPurpose)(int)request.Purpose, beneficiaryId, Money.FromLong(request.Amount.Value, request.Amount.Currency), request.Description, requestedBy);
+
+        PayoutRequestResult result;
+
+        try
+        {
+            result = await mediator.Send(command, context.CancellationToken);
+        }
+        catch (ValidationException)
+        {
+            return PayoutRejected(new RequestPayoutResponse(), PayoutRejection.InvalidRequest, Application.Errors.InvalidRequest);
+        }
+
+        if (result.Payout is null)
+        {
+            return PayoutRejected(new RequestPayoutResponse(), (PayoutRejection)(int)result.Rejection, result.Error ?? Application.Errors.InvalidRequest);
+        }
+
+        var response = new RequestPayoutResponse
+        {
+            PayoutId = result.Payout.Id.ToString(),
+            Status = (PayoutStatus)(int)result.Payout.Status
         };
+
+        if (result.Payout.FailureReason is not null)
+        {
+            response.FailureReason = result.Payout.FailureReason;
+        }
+
+        return response;
+    }
+
+    /// <summary>
+    /// Quotes a payout: the estimated tariff and taxes of the gateway, the balance of the source account and what the daily
+    /// limit still allows, and whether it can be paid now (pendings/660, B2.2). Creates nothing.
+    /// </summary>
+    /// <param name="request">The tenant, the amount and, optionally, the beneficiary.</param>
+    /// <param name="context">The call context.</param>
+    /// <returns>The quote, with its rejection when it cannot be paid now.</returns>
+    [AllowAnonymous]
+    public override async Task<QuotePayoutResponse> QuotePayout(QuotePayoutRequest request, ServerCallContext context)
+    {
+        Guid? beneficiaryId = null;
+
+        if (request.HasBeneficiaryId && !string.IsNullOrWhiteSpace(request.BeneficiaryId))
+        {
+            if (!Guid.TryParse(request.BeneficiaryId, out var parsed))
+            {
+                return PayoutRejected(new QuotePayoutResponse(), PayoutRejection.InvalidRequest, Application.Errors.InvalidRequest);
+            }
+
+            beneficiaryId = parsed;
+        }
+
+        if (!Guid.TryParse(request.Tenant, out var tenant) || request.Amount is null || string.IsNullOrWhiteSpace(request.Amount.Currency))
+        {
+            return PayoutRejected(new QuotePayoutResponse(), PayoutRejection.InvalidRequest, Application.Errors.InvalidRequest);
+        }
+
+        var quote = await mediator.Send(new QuotePayoutQuery(tenant, Money.FromLong(request.Amount.Value, request.Amount.Currency), beneficiaryId), context.CancellationToken);
+
+        var response = new QuotePayoutResponse
+        {
+            Amount = ToAmount(quote.Amount),
+            Fee = ToAmount(quote.Fee),
+            FeeTax = ToAmount(quote.FeeTax),
+            TransactionTax = ToAmount(quote.TransactionTax),
+            Total = ToAmount(quote.Total)
+        };
+
+        if (quote.Provider is not null)
+        {
+            response.Provider = quote.Provider;
+        }
+
+        if (quote.SourceBalance is not null)
+        {
+            response.SourceBalance = ToAmount(quote.SourceBalance);
+        }
+
+        if (quote.DailyAvailable is not null)
+        {
+            response.DailyAvailable = ToAmount(quote.DailyAvailable);
+        }
+
+        if (quote.Rejection == Application.Payout.Services.PayoutRejection.None)
+        {
+            return response;
+        }
+
+        return PayoutRejected(response, (PayoutRejection)(int)quote.Rejection, quote.Error ?? Application.Errors.InvalidRequest);
     }
 
     [AllowAnonymous]
@@ -187,6 +270,38 @@ public class PaymentService(IMediator mediator, IMapper mapper) : Payment.Paymen
     private static RequestDisbursementResponse Rejected(DisbursementRejection rejection, Error error)
     {
         var response = new RequestDisbursementResponse { Rejection = rejection, ErrorCode = error.Code };
+
+        foreach (var language in ErrorCatalog.Languages)
+        {
+            response.ErrorMessages[language] = error.GetMessage(language);
+        }
+
+        return response;
+    }
+
+    /// <summary>
+    /// The answer of a rejected payout request, with the message in every language of the catalog.
+    /// </summary>
+    private static RequestPayoutResponse PayoutRejected(RequestPayoutResponse response, PayoutRejection rejection, Error error)
+    {
+        response.Rejection = rejection;
+        response.ErrorCode = error.Code;
+
+        foreach (var language in ErrorCatalog.Languages)
+        {
+            response.ErrorMessages[language] = error.GetMessage(language);
+        }
+
+        return response;
+    }
+
+    /// <summary>
+    /// The answer of a quote the gateway cannot pay now, with the message in every language of the catalog.
+    /// </summary>
+    private static QuotePayoutResponse PayoutRejected(QuotePayoutResponse response, PayoutRejection rejection, Error error)
+    {
+        response.Rejection = rejection;
+        response.ErrorCode = error.Code;
 
         foreach (var language in ErrorCatalog.Languages)
         {

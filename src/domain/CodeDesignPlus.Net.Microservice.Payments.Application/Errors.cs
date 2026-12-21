@@ -124,6 +124,11 @@ public class Errors: IErrorCodes
     public static readonly Error PayoutsCredentialsAreFromOtherEnvironment = new("397");
     public static readonly Error PayoutsCredentialsWereRejected = new("398");
     public static readonly Error PayoutsSourceAccountIsNotListed = new("399");
+    public static readonly Error BeneficiaryCannotReceivePayouts = new("405");
+    public static readonly Error PayoutBelowGatewayMinimum = new("406");
+    public static readonly Error PayoutGatewayBalanceIsInsufficient = new("407");
+    public static readonly Error PayoutDailyLimitExceeded = new("408");
+    public static readonly Error BeneficiaryBankIsNotListed = new("409");
     public static readonly Error MerchantAccountHasNoGateway = new("400");
     public static readonly Error PaymentGatewayCannotPayThirdPartiesInCatalog = new("401");
 }

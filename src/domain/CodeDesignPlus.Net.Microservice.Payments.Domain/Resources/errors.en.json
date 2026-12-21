@@ -186,6 +186,9 @@
     "384": "The identifier of the gateway in the catalog is required.",
     "385": "The minimums of the gateway must be greater than zero.",
     "386": "Every amount of the gateway in the catalog must be in the currency of its entry.",
-    "387": "The instructions link must be a complete https address."
+    "387": "The instructions link must be a complete https address.",
+    "402": "The id of the gateway batch is required.",
+    "403": "The state of the payout reported by the gateway is required.",
+    "404": "The tax on the movement of a payout must be between 0 % and 100 %."
   }
 }

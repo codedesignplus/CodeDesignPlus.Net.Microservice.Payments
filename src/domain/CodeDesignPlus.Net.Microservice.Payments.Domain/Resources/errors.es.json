@@ -186,6 +186,9 @@
     "384": "El identificador de la pasarela en el catálogo es obligatorio.",
     "385": "Los mínimos de la pasarela deben ser mayores que cero.",
     "386": "Todos los valores de la pasarela en el catálogo deben estar en la moneda de su país.",
-    "387": "El enlace de instrucciones debe ser una dirección https completa."
+    "387": "El enlace de instrucciones debe ser una dirección https completa.",
+    "402": "Falta el id del lote de la pasarela.",
+    "403": "Falta el estado del pago que informó la pasarela.",
+    "404": "El impuesto al movimiento de un pago a tercero debe estar entre 0 % y 100 %."
   }
 }

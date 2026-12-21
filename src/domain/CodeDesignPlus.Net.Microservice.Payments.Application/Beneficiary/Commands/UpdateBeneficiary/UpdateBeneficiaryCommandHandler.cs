@@ -1,6 +1,6 @@
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Commands.UpdateBeneficiary;
 
-public class UpdateBeneficiaryCommandHandler(IBeneficiaryRepository repository, IUserContext user) : ICommandHandler<UpdateBeneficiaryCommand>
+public class UpdateBeneficiaryCommandHandler(IBeneficiaryRepository repository, IBeneficiaryAccountBuilder accounts, IUserContext user) : ICommandHandler<UpdateBeneficiaryCommand>
 {
     public async ValueTask<Unit> Handle(UpdateBeneficiaryCommand request, CancellationToken cancellationToken)
     {
@@ -10,20 +10,9 @@ public class UpdateBeneficiaryCommandHandler(IBeneficiaryRepository repository, 
 
         ApplicationGuard.IsNull(aggregate, Errors.BeneficiaryNotFound);
 
-        aggregate.Update(
-            request.BankCode,
-            request.BankName,
-            request.AccountType,
-            request.AccountNumber,
-            request.DocumentType,
-            request.DocumentNumber,
-            request.HolderName,
-            request.Country,
-            request.Currency,
-            request.SwiftBic,
-            request.Iban,
-            request.RoutingNumber
-        );
+        var account = await accounts.BuildAsync(user.Tenant, new BeneficiaryAccountInput(request.BankCode, request.BankName, request.AccountType, request.AccountNumber, request.DocumentType, request.DocumentNumber, request.HolderName, request.IsLegalEntity, request.Email, request.Country, request.Currency, request.SwiftBic, request.Iban, request.RoutingNumber), cancellationToken);
+
+        aggregate.Update(account);
 
         await repository.UpdateAsync(aggregate, cancellationToken);
 

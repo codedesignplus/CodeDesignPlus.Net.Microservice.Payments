@@ -1,19 +1,28 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.DataTransferObjects;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Services;
 using Microsoft.Extensions.Logging;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.RequestPayout;
 
 /// <summary>
-/// Registers a payout request. Sending it to the provider and closing it by its event come in a later stage; until
-/// then the payout stays <see cref="PayoutStatus.Requested"/>.
+/// Pays a third party out of the tenant's collection account: quotes it, registers it and sends it to the gateway as a
+/// batch of one transaction. The gateway's event (or the reconciliation job) closes it.
 /// </summary>
 /// <remarks>
-/// A repeated request with the same id answers the payout already registered instead of creating another: the caller
-/// may retry after a timeout without paying twice.
+/// <para>
+/// A repeated request with the same id answers the payout already registered instead of creating another: the caller may
+/// retry after a timeout without paying twice. A payout registered but not sent (the gateway was down) is sent by the
+/// retry or by the reconciliation job.
+/// </para>
+/// <para>
+/// What the gateway cannot pay now —payouts not connected, a beneficiary that cannot receive, below the minimum, the
+/// source account or the daily limit short— is answered as a rejection and creates nothing, neither here nor at the
+/// gateway (pendings/660, B2.2; rule 82).
+/// </para>
 /// </remarks>
-public class RequestPayoutCommandHandler(IPayoutRepository repository, IMerchantAccountRepository accountRepository, IBeneficiaryRepository beneficiaryRepository, IPubSub pubsub, ILogger<RequestPayoutCommandHandler> logger) : ICommandHandler<RequestPayoutCommand, PayoutDto>
+public class RequestPayoutCommandHandler(IPayoutRepository repository, IPayoutConnections connections, IBeneficiaryRepository beneficiaries, IPayoutQuoter quoter, IPayoutSubmitter submitter, IPubSub pubsub, ILogger<RequestPayoutCommandHandler> logger) : ICommandHandler<RequestPayoutCommand, PayoutRequestResult>
 {
-    public async ValueTask<PayoutDto> Handle(RequestPayoutCommand request, CancellationToken cancellationToken)
+    public async ValueTask<PayoutRequestResult> Handle(RequestPayoutCommand request, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(request, Errors.InvalidRequest);
 
@@ -23,17 +32,31 @@ public class RequestPayoutCommandHandler(IPayoutRepository repository, IMerchant
         {
             ApplicationGuard.IsTrue(existing.Tenant != request.Tenant, Errors.PayoutNotFound);
 
-            return PayoutDto.From(existing);
+            return await ResumeAsync(existing, cancellationToken);
         }
 
-        var account = await accountRepository.GetByTenantAsync(request.Tenant, cancellationToken);
+        var connection = await connections.FindAsync(request.Tenant, cancellationToken);
 
-        ApplicationGuard.IsTrue(account is null || account.Status != MerchantAccountStatus.Active, Errors.MerchantAccountIsNotActive);
-        ApplicationGuard.IsFalse(account!.PayoutsEnabled, Errors.PayoutsAreNotEnabled);
+        if (connection is null)
+        {
+            return Rejected(PayoutRejection.PayoutsNotConnected, Errors.PayoutsAreNotEnabled);
+        }
 
-        var beneficiary = await beneficiaryRepository.FindAsync<BeneficiaryAggregate>(request.BeneficiaryId, request.Tenant, cancellationToken);
+        var beneficiary = await beneficiaries.FindAsync<BeneficiaryAggregate>(request.BeneficiaryId, request.Tenant, cancellationToken);
 
-        ApplicationGuard.IsTrue(beneficiary is null || beneficiary.Tenant != request.Tenant || !beneficiary.IsActive, Errors.BeneficiaryNotFound);
+        if (beneficiary is null || beneficiary.Tenant != request.Tenant)
+        {
+            return Rejected(PayoutRejection.BeneficiaryNotFound, Errors.BeneficiaryNotFound);
+        }
+
+        var quote = await quoter.QuoteAsync(connection, request.Amount, beneficiary, cancellationToken);
+
+        if (quote.Rejection != PayoutRejection.None)
+        {
+            logger.LogInformation("Payout {PayoutId} of tenant {Tenant} rejected before reaching the gateway: {Rejection}.", request.Id, request.Tenant, quote.Rejection);
+
+            return Rejected(quote.Rejection, quote.Error ?? Errors.InvalidRequest);
+        }
 
         var payout = PayoutAggregate.Request(request.Id, request.Tenant, request.Module, request.ReferenceId, request.Purpose, request.BeneficiaryId, request.Amount, request.Description, request.RequestedBy);
 
@@ -45,11 +68,37 @@ public class RequestPayoutCommandHandler(IPayoutRepository repository, IMerchant
 
             var stored = await repository.FindAsync<PayoutAggregate>(request.Id, cancellationToken);
 
-            return PayoutDto.From(stored);
+            return Accepted(stored!);
         }
 
         await pubsub.PublishAsync(payout.GetAndClearEvents(), cancellationToken);
 
-        return PayoutDto.From(payout);
+        var sent = await submitter.SubmitAsync(payout, connection, cancellationToken);
+
+        return Accepted(sent);
     }
+
+    /// <summary>
+    /// A payout already registered: sends it if it was left unsent and answers how it is.
+    /// </summary>
+    private async Task<PayoutRequestResult> ResumeAsync(PayoutAggregate payout, CancellationToken cancellationToken)
+    {
+        if (payout.Status != PayoutStatus.Requested)
+        {
+            return Accepted(payout);
+        }
+
+        var connection = await connections.FindAsync(payout.Tenant, cancellationToken);
+
+        if (connection is null)
+        {
+            return Accepted(payout);
+        }
+
+        return Accepted(await submitter.SubmitAsync(payout, connection, cancellationToken));
+    }
+
+    private static PayoutRequestResult Accepted(PayoutAggregate payout) => new(PayoutDto.From(payout), PayoutRejection.None, null);
+
+    private static PayoutRequestResult Rejected(PayoutRejection rejection, CodeDesignPlus.Net.Exceptions.Error error) => new(null, rejection, error);
 }

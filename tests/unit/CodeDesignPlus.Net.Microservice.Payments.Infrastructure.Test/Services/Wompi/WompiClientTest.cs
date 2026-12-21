@@ -111,6 +111,65 @@ public class WompiClientTest
         Assert.StartsWith(root, handler.Requests.Single().ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task CreatePayoutAsync_BatchCreated_ReadsItsIdFromPayoutId()
+    {
+        // Arrange: POST /payouts answers the batch as data.payoutId, not data.id (sandbox, 21-dic-2026).
+        handler.Status = HttpStatusCode.Created;
+        handler.Answer = """{"data":{"payoutId":"6e1f-batch","transactions":1,"success":1,"failed":0}}""";
+
+        // Act
+        var creation = await Client().CreatePayoutAsync(PayoutsCredentials(), PayoutRequest(), "key-1", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(("6e1f-batch", false), (creation.BatchId, creation.Duplicated));
+    }
+
+    [Fact]
+    public async Task CreatePayoutAsync_RepeatedIdempotencyKey_IsDuplicatedAndNotRefused()
+    {
+        // Arrange
+        handler.Status = HttpStatusCode.Conflict;
+        handler.Answer = """{"code":"EXC_022","message":"Idempotency key already used"}""";
+
+        // Act
+        var creation = await Client().CreatePayoutAsync(PayoutsCredentials(), PayoutRequest(), "key-1", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(((string?)null, true, (string?)null), (creation.BatchId, creation.Duplicated, creation.RejectionReason));
+    }
+
+    [Fact]
+    public async Task CreatePayoutAsync_BusinessError_IsARefusalWithWompiReason()
+    {
+        // Arrange
+        handler.Status = HttpStatusCode.BadRequest;
+        handler.Answer = """{"code":"EXC_010","message":"Saldo insuficiente"}""";
+
+        // Act
+        var creation = await Client().CreatePayoutAsync(PayoutsCredentials(), PayoutRequest(), "key-1", CancellationToken.None);
+
+        // Assert
+        Assert.Equal(((string?)null, "EXC_010 Saldo insuficiente"), (creation.BatchId, creation.RejectionReason));
+    }
+
+    [Fact]
+    public async Task GetPayoutLimitsAsync_Answer_ReadsWhatIsLeftToday()
+    {
+        // Arrange
+        handler.Answer = """{"data":{"numberOfTransactionsConsumed":1,"limits":{"dailyLimit":1500000000,"dailyAvailable":1499800000,"dailyConsumed":200000}}}""";
+
+        // Act
+        var limits = await Client().GetPayoutLimitsAsync(PayoutsCredentials(), CancellationToken.None);
+
+        // Assert
+        Assert.Equal((1_499_800_000L, PayoutsSandboxRoot + "limits"), (limits!.Limits!.DailyAvailable, handler.Requests.Single().ToString()));
+    }
+
+    private static MerchantCredentials PayoutsCredentials() => WompiCredentials.Of(MerchantAccountEnvironment.Sandbox, WompiCredentials.Values("pub_x", "prv_x", "events", "integrity", "principal", "api-key"), "WOMPI_ACCOUNT");
+
+    private static Infrastructure.Services.Wompi.Models.WompiPayoutRequest PayoutRequest() => new() { Reference = "ref-1", AccountId = "WOMPI_ACCOUNT", PaymentType = "PROVIDERS" };
+
     private WompiClient Client()
     {
         var factory = new Mock<IHttpClientFactory>();
@@ -134,11 +193,13 @@ public class WompiClientTest
 
         public string Answer { get; set; } = "{}";
 
+        public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!);
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Answer, System.Text.Encoding.UTF8, "application/json") });
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Answer, System.Text.Encoding.UTF8, "application/json") });
         }
     }
 }

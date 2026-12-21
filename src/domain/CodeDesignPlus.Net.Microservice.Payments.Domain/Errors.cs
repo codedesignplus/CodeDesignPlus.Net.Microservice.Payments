@@ -248,6 +248,9 @@ public class Errors : IErrorCodes
     public static readonly Error MerchantAccountGatewayCannotChange = new("381");
     public static readonly Error PayoutsSourceAccountIsRequired = new("382");
     public static readonly Error MerchantAccountPayoutsAreNotConnected = new("383");
+    public static readonly Error PayoutBatchIdIsRequired = new("402");
+    public static readonly Error PayoutStateIsRequired = new("403");
+    public static readonly Error PaymentGatewayCountryTransactionTaxIsInvalid = new("404");
     public static readonly Error PaymentGatewayCountryIdCannotBeEmpty = new("384");
     public static readonly Error PaymentGatewayCountryMinimumMustBePositive = new("385");
     public static readonly Error PaymentGatewayCountryAmountsMustBeInItsCurrency = new("386");

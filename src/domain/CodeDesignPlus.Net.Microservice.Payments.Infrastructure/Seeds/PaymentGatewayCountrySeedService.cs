@@ -95,8 +95,17 @@ public class PaymentGatewayCountrySeedService(IServiceScopeFactory scopeFactory,
             {
                 var id = PaymentGatewayCountryAggregate.IdFor(item.Gateway, item.Country, item.Currency);
 
-                if (await repository.ExistsAsync<PaymentGatewayCountryAggregate>(id, cancellationToken))
+                var stored = await repository.FindAsync<PaymentGatewayCountryAggregate>(id, cancellationToken);
+
+                if (stored is not null)
                 {
+                    // Rule 25: what the seed gained after the entry was created reaches it by its key, without
+                    // overwriting what the Super Admin changed.
+                    if (!stored.IsDeleted && stored.CompleteFrom(item.ToTerms()))
+                    {
+                        await repository.UpdateAsync(stored, cancellationToken);
+                    }
+
                     continue;
                 }
 
@@ -143,7 +152,15 @@ public sealed record PaymentGatewayCountrySeed(string Gateway, string Country, s
         PayoutFee?.ToRate(Currency),
         Money.FromLong(MinimumCollectAmountMinor, Currency),
         MinimumPayoutAmountMinor is { } payout ? Money.FromLong(payout, Currency) : null,
-        InstructionsUrl);
+        InstructionsUrl)
+    {
+        PayoutTransactionTaxBasisPoints = PayoutTransactionTaxBasisPoints
+    };
+
+    /// <summary>
+    /// The tax on the financial movement the gateway withholds on each payout, in basis points; optional.
+    /// </summary>
+    public int? PayoutTransactionTaxBasisPoints { get; init; }
 }
 
 /// <summary>

@@ -186,6 +186,9 @@
     "384": "O identificador do gateway no catálogo é obrigatório.",
     "385": "Os mínimos do gateway devem ser maiores que zero.",
     "386": "Todos os valores do gateway no catálogo devem estar na moeda do seu país.",
-    "387": "O link de instruções deve ser um endereço https completo."
+    "387": "O link de instruções deve ser um endereço https completo.",
+    "402": "Falta o id do lote do gateway.",
+    "403": "Falta o estado do pagamento informado pelo gateway.",
+    "404": "O imposto sobre a movimentação de um pagamento a terceiro deve estar entre 0 % e 100 %."
   }
 }

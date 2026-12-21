@@ -365,6 +365,12 @@ public sealed class WompiPayoutTransaction
     public string AccountType { get; set; } = null!;
 
     /// <summary>
+    /// <c>NATURAL</c> or <c>JURIDICA</c>.
+    /// </summary>
+    [JsonProperty("personType")]
+    public string PersonType { get; set; } = null!;
+
+    /// <summary>
     /// Account number.
     /// </summary>
     [NotLogged]
@@ -382,8 +388,8 @@ public sealed class WompiPayoutTransaction
     /// Where Wompi notifies the beneficiary.
     /// </summary>
     [NotLogged]
-    [JsonProperty("email")]
-    public string Email { get; set; } = null!;
+    [JsonProperty("email", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Email { get; set; }
 
     /// <summary>
     /// Amount in cents.
@@ -404,17 +410,211 @@ public sealed class WompiPayoutTransaction
 public sealed class WompiPayoutBatch
 {
     /// <summary>
+    /// Id of the batch. <c>POST /payouts</c> answers it as <c>payoutId</c>, not as <c>id</c> (sandbox, 21-dic-2026).
+    /// </summary>
+    [JsonProperty("payoutId")]
+    public string? Id { get; set; }
+}
+
+/// <summary>
+/// A batch of payouts as <c>GET /payouts/{id}</c> and the transactions answer it.
+/// </summary>
+public sealed class WompiPayout
+{
+    /// <summary>
     /// Id of the batch.
     /// </summary>
     [JsonProperty("id")]
     public string? Id { get; set; }
 
     /// <summary>
-    /// Status of the batch; a new one is PENDING_APPROVAL.
+    /// Our reference of the batch: the id of the payout.
+    /// </summary>
+    [JsonProperty("reference")]
+    public string? Reference { get; set; }
+
+    /// <summary>
+    /// <c>PENDING_APPROVAL</c>, <c>NOT_APPROVED</c>, <c>REJECTED</c>, <c>PARTIAL_PAYMENT</c>, <c>TOTAL_PAYMENT</c>…
     /// </summary>
     [JsonProperty("status")]
     public string? Status { get; set; }
+
+    /// <summary>
+    /// Wompi's explanation of the status.
+    /// </summary>
+    [JsonProperty("statusMessage")]
+    public string? StatusMessage { get; set; }
 }
+
+/// <summary>
+/// A page of the transactions of a batch.
+/// </summary>
+public sealed class WompiPayoutTransactionPage
+{
+    /// <summary>
+    /// The page, from 1.
+    /// </summary>
+    [JsonProperty("page")]
+    public int Page { get; set; }
+
+    /// <summary>
+    /// How many pages there are.
+    /// </summary>
+    [JsonProperty("pages")]
+    public int Pages { get; set; }
+
+    /// <summary>
+    /// The transactions of the page.
+    /// </summary>
+    [JsonProperty("records")]
+    public List<WompiPayoutTransactionState> Records { get; set; } = [];
+}
+
+/// <summary>
+/// A transaction of a batch as Wompi reports it.
+/// </summary>
+public sealed class WompiPayoutTransactionState
+{
+    /// <summary>
+    /// Id of the transaction.
+    /// </summary>
+    [JsonProperty("id")]
+    public string? Id { get; set; }
+
+    /// <summary>
+    /// What reaches the beneficiary, in cents.
+    /// </summary>
+    [JsonProperty("amountInCents")]
+    public long AmountInCents { get; set; }
+
+    /// <summary>
+    /// <c>PENDING</c>, <c>APPROVED</c>, <c>CANCELLED</c>, <c>FAILED</c>…
+    /// </summary>
+    [JsonProperty("status")]
+    public string? Status { get; set; }
+
+    /// <summary>
+    /// What Wompi charged for it.
+    /// </summary>
+    [JsonProperty("fee")]
+    public WompiPayoutFee? Fee { get; set; }
+
+    /// <summary>
+    /// Our reference of the transaction: the id of the payout.
+    /// </summary>
+    [JsonProperty("reference")]
+    public string? Reference { get; set; }
+
+    /// <summary>
+    /// Why it failed; often null even when it did.
+    /// </summary>
+    [JsonProperty("failureReason")]
+    public string? FailureReason { get; set; }
+
+    /// <summary>
+    /// When the bank applied it.
+    /// </summary>
+    [JsonProperty("appliedAt")]
+    public DateTimeOffset? AppliedAt { get; set; }
+
+    /// <summary>
+    /// The batch, when the query answers it (<c>GET /transactions/{reference}</c>).
+    /// </summary>
+    [JsonProperty("payout")]
+    public WompiPayout? Payout { get; set; }
+}
+
+/// <summary>
+/// What Wompi charged for a payout transaction, in cents.
+/// </summary>
+public sealed class WompiPayoutFee
+{
+    /// <summary>
+    /// The fixed tariff.
+    /// </summary>
+    [JsonProperty("feeInCents")]
+    public long FeeInCents { get; set; }
+
+    /// <summary>
+    /// The tariff proportional to the amount.
+    /// </summary>
+    [JsonProperty("dynamicFeeInCents")]
+    public long DynamicFeeInCents { get; set; }
+
+    /// <summary>
+    /// The VAT on the tariff.
+    /// </summary>
+    [JsonProperty("vatInCents")]
+    public long VatInCents { get; set; }
+
+    /// <summary>
+    /// The tax on the financial movement (4×1000).
+    /// </summary>
+    [JsonProperty("gmfInCents")]
+    public long GmfInCents { get; set; }
+
+    /// <summary>
+    /// Everything that left the source account: the amount plus the charges.
+    /// </summary>
+    [JsonProperty("totalInCents")]
+    public long TotalInCents { get; set; }
+}
+
+/// <summary>
+/// The daily limits of payouts (<c>GET /limits</c>).
+/// </summary>
+public sealed class WompiPayoutLimits
+{
+    /// <summary>
+    /// The limits, in cents.
+    /// </summary>
+    [JsonProperty("limits")]
+    public WompiPayoutDailyLimits? Limits { get; set; }
+}
+
+/// <summary>
+/// The daily limit of payouts and what is left of it, in cents.
+/// </summary>
+public sealed class WompiPayoutDailyLimits
+{
+    /// <summary>
+    /// The limit of the day.
+    /// </summary>
+    [JsonProperty("dailyLimit")]
+    public long? DailyLimit { get; set; }
+
+    /// <summary>
+    /// What is left of it today.
+    /// </summary>
+    [JsonProperty("dailyAvailable")]
+    public long? DailyAvailable { get; set; }
+}
+
+/// <summary>
+/// An error of the payouts API.
+/// </summary>
+public sealed class WompiPayoutError
+{
+    /// <summary>
+    /// Wompi's code (for example <c>EXC_022</c>).
+    /// </summary>
+    [JsonProperty("code")]
+    public string? Code { get; set; }
+
+    /// <summary>
+    /// Wompi's message.
+    /// </summary>
+    [JsonProperty("message")]
+    public string? Message { get; set; }
+}
+
+/// <summary>
+/// What <c>POST /payouts</c> answered: the batch, or why it did not create it.
+/// </summary>
+/// <param name="BatchId">Id of the batch; null when refused or duplicated.</param>
+/// <param name="Duplicated">Whether the idempotency key was already used: the batch exists.</param>
+/// <param name="RejectionReason">Wompi's code and message when it refused it.</param>
+public sealed record WompiPayoutCreation(string? BatchId, bool Duplicated, string? RejectionReason);
 
 /// <summary>
 /// An account «Pagos a terceros» can pay from (<c>GET /accounts</c>).

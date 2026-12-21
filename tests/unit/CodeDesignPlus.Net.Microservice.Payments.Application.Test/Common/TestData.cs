@@ -58,6 +58,11 @@ internal static class TestData
         return account;
     }
 
+    /// <summary>
+    /// A bank account of a beneficiary with its number already sealed.
+    /// </summary>
+    public static BeneficiaryBankAccount BankAccount(string documentType, string documentNumber, string holder, string? provider = null, string bankCode = "1007") => new(bankCode, "Bancolombia", AccountType.Savings, "vault:v1:number", "•••• 6789", documentType, documentNumber, holder, documentType == "NIT", null, provider, "CO", "COP", null, null, null);
+
     public static PaymentGatewayCountryAggregate WompiColombia(long minimumCollect = 150_000L) => PaymentGatewayCountryAggregate.Create(
         PaymentGatewayCountryAggregate.IdFor("Wompi", "CO", "COP"),
         "Wompi",

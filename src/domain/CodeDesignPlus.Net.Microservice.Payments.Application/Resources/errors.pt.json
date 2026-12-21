@@ -67,6 +67,11 @@
     "398": "O gateway rejeitou as credenciais de pagamentos a terceiros: verifique se você as copiou completas e do comércio certo.",
     "399": "O gateway não tem essa conta de origem para os pagamentos a terceiros: escolha uma das que ele lista.",
     "400": "Conecte primeiro a conta de recebimento a um gateway: o mínimo não pode ser menor que o do gateway.",
-    "401": "O gateway {0} não faz pagamentos a terceiros: deixe vazios a tarifa e o mínimo dos pagamentos a terceiros."
+    "401": "O gateway {0} não faz pagamentos a terceiros: deixe vazios a tarifa e o mínimo dos pagamentos a terceiros.",
+    "405": "O beneficiário não pode receber pagamentos pelo gateway: está inativo ou o banco não é da lista do gateway.",
+    "406": "O valor é menor que o menor pagamento que o gateway aceita.",
+    "407": "O saldo da conta no gateway não cobre o pagamento com sua tarifa e impostos.",
+    "408": "O limite diário de pagamentos do gateway não permite este pagamento hoje.",
+    "409": "O banco não está na lista de bancos do gateway."
   }
 }
