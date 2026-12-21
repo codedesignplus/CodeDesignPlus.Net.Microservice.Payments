@@ -8,12 +8,13 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Domain;
 /// and this service only keeps what it needs to charge and pay on its behalf.
 /// </summary>
 /// <remarks>
-/// The secrets (private key, events and integrity secrets, payouts credentials) are never stored in clear: the aggregate
-/// keeps only their ciphertext from the Vault's Transit engine, bound to the tenant, and the last four characters of
-/// each, so the tenant can tell which keys are connected without the platform ever showing them again.
+/// The credentials are the ones the gateway declares (pendings/660, block 1): a group to collect and, apart, a group to pay
+/// third parties. The secret ones are never stored in clear: the aggregate keeps only their ciphertext from the Vault's
+/// Transit engine, bound to the tenant, and the last four characters of each, so the tenant can tell which ones are
+/// connected without the platform ever showing them again.
 /// <para>
-/// It is born <see cref="MerchantAccountStatus.PendingConnection"/> when the tenant is created, with an id derived from
-/// the tenant, so a redelivered event or a concurrent connection find the same document. The consumer that creates it
+/// It is born <see cref="MerchantAccountStatus.PendingConnection"/>, without a gateway, when the tenant is created, with an
+/// id derived from the tenant, so a redelivered event or a concurrent connection find the same document. The consumer that creates it
 /// and the commands that connect it write the same document, hence <see cref="IVersionedAggregate"/>.
 /// </para>
 /// </remarks>
@@ -33,12 +34,12 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
     public Guid Tenant { get; private set; }
 
     /// <summary>
-    /// ISO 3166-1 alpha-2 country of the tenant, which decides the provider.
+    /// ISO 3166-1 alpha-2 country of the tenant: the catalog of gateways offers it the ones of its country.
     /// </summary>
     public string Country { get; private set; } = null!;
 
     /// <summary>
-    /// Code of the provider routed for the tenant's country, or null when no provider serves that country.
+    /// Code of the gateway the tenant chose when it connected the account; null while it is not connected.
     /// </summary>
     public string? Provider { get; private set; }
 
@@ -53,44 +54,26 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
     public MerchantAccountEnvironment? Environment { get; private set; }
 
     /// <summary>
-    /// The merchant's public key.
-    /// </summary>
-    public string? PublicKey { get; private set; }
-
-    /// <summary>
     /// Name the provider has for the merchant.
     /// </summary>
     public string? MerchantName { get; private set; }
 
     /// <summary>
-    /// The secrets, encrypted by the Vault; null while the account has no keys.
+    /// The collection credentials the gateway declares, the secret ones sealed by the Vault; null while the account is not
+    /// connected.
     /// </summary>
-    public SealedSecrets? Secrets { get; private set; }
+    public StoredCredentials? CollectCredentials { get; private set; }
 
     /// <summary>
-    /// Last four characters of the private key.
+    /// The payouts credentials the gateway declares, the secret ones sealed by the Vault; null while payouts are not
+    /// connected. An account can collect without paying third parties.
     /// </summary>
-    public string? PrivateKeyHint { get; private set; }
+    public StoredCredentials? PayoutsCredentials { get; private set; }
 
     /// <summary>
-    /// Last four characters of the events secret.
+    /// The gateway account the payouts are paid from; null while payouts are not connected.
     /// </summary>
-    public string? EventsSecretHint { get; private set; }
-
-    /// <summary>
-    /// Last four characters of the integrity secret.
-    /// </summary>
-    public string? IntegritySecretHint { get; private set; }
-
-    /// <summary>
-    /// Provider account the payouts are paid from; null while payouts are not connected.
-    /// </summary>
-    public string? PayoutsSourceAccountId { get; private set; }
-
-    /// <summary>
-    /// Last four characters of the payouts API key.
-    /// </summary>
-    public string? PayoutsApiKeyHint { get; private set; }
+    public PayoutsSourceAccount? PayoutsSourceAccount { get; private set; }
 
     /// <summary>
     /// When the keys were last validated against the provider.
@@ -110,14 +93,14 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
     public string? InvalidReasonCode { get; private set; }
 
     /// <summary>
-    /// The rates the provider charges the tenant; null while the tenant has not set them, and then the provider's
-    /// default of the deployment applies (<c>PaymentProviders:DefaultFees</c>).
+    /// The rates the gateway charges the tenant; null while the tenant has not set them, and then the ones of the catalog of
+    /// gateways for its country apply.
     /// </summary>
     public ProviderFeeSchedule? FeeSchedule { get; private set; }
 
     /// <summary>
     /// The smallest payment the tenant accepts online, in minor units; null while it has not set one, and then only the
-    /// provider's applies (<c>PaymentProviders:MinimumAmounts</c>, pendings/660).
+    /// gateway's of the catalog applies (pendings/660).
     /// </summary>
     /// <remarks>
     /// Loose member, not a constructor argument (rule 31): accounts stored before it read it as null.
@@ -127,7 +110,7 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
     /// <summary>
     /// Whether the account can pay third parties.
     /// </summary>
-    public bool PayoutsEnabled => Status == MerchantAccountStatus.Active && !string.IsNullOrEmpty(PayoutsSourceAccountId);
+    public bool PayoutsEnabled => Status == MerchantAccountStatus.Active && PayoutsCredentials is not null && PayoutsSourceAccount is not null;
 
     /// <summary>
     /// The id of the account of a tenant: always the same for the same tenant.
@@ -141,10 +124,9 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
     /// </summary>
     /// <param name="tenant">The tenant that owns the account.</param>
     /// <param name="country">ISO 3166-1 alpha-2 country of the tenant.</param>
-    /// <param name="provider">Provider routed for the country, or null when none serves it.</param>
     /// <param name="createdBy">Who created the tenant.</param>
-    /// <returns>The account in <see cref="MerchantAccountStatus.PendingConnection"/>.</returns>
-    public static MerchantAccountAggregate CreatePending(Guid tenant, string country, string? provider, Guid createdBy)
+    /// <returns>The account in <see cref="MerchantAccountStatus.PendingConnection"/>, without a gateway.</returns>
+    public static MerchantAccountAggregate CreatePending(Guid tenant, string country, Guid createdBy)
     {
         DomainGuard.GuidIsEmpty(tenant, Errors.MerchantAccountTenantCannotBeEmpty);
         DomainGuard.IsNullOrEmpty(country, Errors.CountryCannotBeNullOrEmpty);
@@ -155,40 +137,49 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
         {
             Tenant = tenant,
             Country = country,
-            Provider = string.IsNullOrWhiteSpace(provider) ? null : provider,
             Status = MerchantAccountStatus.PendingConnection,
             IsActive = true,
             CreatedBy = createdBy,
             CreatedAt = SystemClock.Instance.GetCurrentInstant()
         };
 
-        aggregate.AddEvent(MerchantAccountCreatedDomainEvent.Create(id, tenant, country, aggregate.Provider));
+        aggregate.AddEvent(MerchantAccountCreatedDomainEvent.Create(id, tenant, country, null));
 
         return aggregate;
     }
 
     /// <summary>
-    /// Connects keys already validated against the provider to an account that had none.
+    /// Connects collection credentials already validated against the gateway the tenant chose to an account that had none.
     /// </summary>
-    /// <param name="connection">What is kept of the validated keys.</param>
+    /// <param name="connection">The gateway and what is kept of the validated credentials.</param>
     /// <param name="updatedBy">Who connected the account.</param>
     public void Connect(MerchantConnection connection, Guid updatedBy)
     {
         DomainGuard.IsTrue(Status is not (MerchantAccountStatus.PendingConnection or MerchantAccountStatus.Disabled), Errors.MerchantAccountIsAlreadyConnected);
 
+        DomainGuard.IsNull(connection, Errors.MerchantConnectionCannotBeNull);
+        DomainGuard.IsNullOrEmpty(connection.Provider, Errors.PaymentProviderIsRequired);
+
+        Provider = connection.Provider;
+        PayoutsCredentials = null;
+        PayoutsSourceAccount = null;
+
         Apply(connection, updatedBy);
 
-        AddEvent(MerchantAccountConnectedDomainEvent.Create(Id, Tenant, Provider!, connection.Environment, PayoutsEnabled));
+        AddEvent(MerchantAccountConnectedDomainEvent.Create(Id, Tenant, Provider, connection.Environment, PayoutsEnabled));
     }
 
     /// <summary>
-    /// Replaces the keys of a connected account, after the tenant rotated them on the provider's panel.
+    /// Replaces the collection credentials of a connected account, after the tenant rotated them on the gateway's panel. The
+    /// gateway does not change, and the payouts stay connected.
     /// </summary>
-    /// <param name="connection">What is kept of the validated keys.</param>
+    /// <param name="connection">What is kept of the validated credentials.</param>
     /// <param name="updatedBy">Who replaced the keys.</param>
     public void ReplaceKeys(MerchantConnection connection, Guid updatedBy)
     {
         DomainGuard.IsTrue(Status is not (MerchantAccountStatus.Active or MerchantAccountStatus.Invalid), Errors.MerchantAccountIsNotConnected);
+        DomainGuard.IsNull(connection, Errors.MerchantConnectionCannotBeNull);
+        DomainGuard.IsTrue(!string.Equals(connection.Provider, Provider, StringComparison.OrdinalIgnoreCase), Errors.MerchantAccountGatewayCannotChange);
 
         Apply(connection, updatedBy);
 
@@ -196,7 +187,7 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
     }
 
     /// <summary>
-    /// Disconnects the account and forgets the ciphertext of its secrets.
+    /// Disconnects the account, payouts included, and forgets its gateway and the ciphertext of its secrets.
     /// </summary>
     /// <param name="updatedBy">Who disconnected the account.</param>
     public void Disconnect(Guid updatedBy)
@@ -206,15 +197,12 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
         Status = MerchantAccountStatus.Disabled;
         InvalidReasonCode = null;
         ConsecutiveRejections = 0;
+        Provider = null;
         Environment = null;
-        PublicKey = null;
         MerchantName = null;
-        Secrets = null;
-        PrivateKeyHint = null;
-        EventsSecretHint = null;
-        IntegritySecretHint = null;
-        PayoutsSourceAccountId = null;
-        PayoutsApiKeyHint = null;
+        CollectCredentials = null;
+        PayoutsCredentials = null;
+        PayoutsSourceAccount = null;
         UpdatedBy = updatedBy;
         UpdatedAt = SystemClock.Instance.GetCurrentInstant();
 
@@ -357,23 +345,45 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
     }
 
     /// <summary>
-    /// Routes the account to a provider when it was created for a country no provider served yet.
+    /// Connects the payouts of a connected account, with credentials already validated against its gateway in the
+    /// environment of the account. Connecting them again replaces the ones there were.
     /// </summary>
-    /// <param name="provider">The provider now routed for the account's country.</param>
-    public void AssignProvider(string provider)
+    /// <param name="connection">What is kept of the payouts credentials and the account the payouts are paid from.</param>
+    /// <param name="updatedBy">Who connected them.</param>
+    public void ConnectPayouts(PayoutsConnection connection, Guid updatedBy)
     {
-        DomainGuard.IsNullOrEmpty(provider, Errors.PaymentProviderIsRequired);
+        DomainGuard.IsTrue(Status is not (MerchantAccountStatus.Active or MerchantAccountStatus.Invalid), Errors.MerchantAccountIsNotConnected);
+        DomainGuard.IsNull(connection, Errors.MerchantConnectionCannotBeNull);
+        DomainGuard.IsNull(connection.Credentials, Errors.MerchantSecretsAreRequired);
+        DomainGuard.IsTrue(connection.SourceAccount is null || string.IsNullOrWhiteSpace(connection.SourceAccount.Id), Errors.PayoutsSourceAccountIsRequired);
 
-        Provider = provider;
+        PayoutsCredentials = connection.Credentials;
+        PayoutsSourceAccount = connection.SourceAccount;
+        UpdatedBy = updatedBy;
         UpdatedAt = SystemClock.Instance.GetCurrentInstant();
+
+        AddEvent(MerchantAccountPayoutsConnectedDomainEvent.Create(Id, Tenant, Provider!, connection.SourceAccount.Id));
+    }
+
+    /// <summary>
+    /// Disconnects the payouts and forgets the ciphertext of their credentials; the account keeps collecting.
+    /// </summary>
+    /// <param name="updatedBy">Who disconnected them.</param>
+    public void DisconnectPayouts(Guid updatedBy)
+    {
+        DomainGuard.IsTrue(PayoutsCredentials is null, Errors.MerchantAccountPayoutsAreNotConnected);
+
+        PayoutsCredentials = null;
+        PayoutsSourceAccount = null;
+        UpdatedBy = updatedBy;
+        UpdatedAt = SystemClock.Instance.GetCurrentInstant();
+
+        AddEvent(MerchantAccountPayoutsDisconnectedDomainEvent.Create(Id, Tenant));
     }
 
     private void Apply(MerchantConnection connection, Guid updatedBy)
     {
-        DomainGuard.IsNull(connection, Errors.MerchantConnectionCannotBeNull);
-        DomainGuard.IsNullOrEmpty(Provider, Errors.PaymentProviderIsRequired);
-        DomainGuard.IsNullOrEmpty(connection.PublicKey, Errors.MerchantPublicKeyIsRequired);
-        DomainGuard.IsNull(connection.Secrets, Errors.MerchantSecretsAreRequired);
+        DomainGuard.IsNull(connection.Credentials, Errors.MerchantSecretsAreRequired);
 
         var now = SystemClock.Instance.GetCurrentInstant();
 
@@ -381,14 +391,8 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
         InvalidReasonCode = null;
         ConsecutiveRejections = 0;
         Environment = connection.Environment;
-        PublicKey = connection.PublicKey;
         MerchantName = connection.MerchantName;
-        Secrets = connection.Secrets;
-        PrivateKeyHint = connection.PrivateKeyHint;
-        EventsSecretHint = connection.EventsSecretHint;
-        IntegritySecretHint = connection.IntegritySecretHint;
-        PayoutsSourceAccountId = connection.PayoutsSourceAccountId;
-        PayoutsApiKeyHint = connection.PayoutsApiKeyHint;
+        CollectCredentials = connection.Credentials;
         LastValidatedAt = now;
         UpdatedBy = updatedBy;
         UpdatedAt = now;

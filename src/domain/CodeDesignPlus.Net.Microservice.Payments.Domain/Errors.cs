@@ -243,4 +243,13 @@ public class Errors : IErrorCodes
     public static readonly Error SettlementProviderIsRequired = new("375");
     public static readonly Error SettlementProviderIdIsRequired = new("376");
     public static readonly Error SettlementWithoutPayments = new("377");
+
+    // Generic collection account and catalog of gateways by country (pendings/660, block 1; pendings/792)
+    public static readonly Error MerchantAccountGatewayCannotChange = new("381");
+    public static readonly Error PayoutsSourceAccountIsRequired = new("382");
+    public static readonly Error MerchantAccountPayoutsAreNotConnected = new("383");
+    public static readonly Error PaymentGatewayCountryIdCannotBeEmpty = new("384");
+    public static readonly Error PaymentGatewayCountryMinimumMustBePositive = new("385");
+    public static readonly Error PaymentGatewayCountryAmountsMustBeInItsCurrency = new("386");
+    public static readonly Error PaymentGatewayCountryInstructionsUrlIsInvalid = new("387");
 }

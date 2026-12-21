@@ -19,4 +19,14 @@ public class MerchantAccountRepository(IServiceProvider serviceProvider, IOption
 
         return await GetCollection<MerchantAccountAggregate>().Find(filter).ToListAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<bool> AnyConnectedToAsync(string gateway, string country, CancellationToken cancellationToken)
+    {
+        var filter = Builders<MerchantAccountAggregate>.Filter.Eq(x => x.Provider, gateway)
+            & Builders<MerchantAccountAggregate>.Filter.Eq(x => x.Country, country)
+            & Builders<MerchantAccountAggregate>.Filter.In(x => x.Status, [MerchantAccountStatus.Active, MerchantAccountStatus.Invalid]);
+
+        return await GetCollection<MerchantAccountAggregate>().Find(filter).Limit(1).AnyAsync(cancellationToken);
+    }
 }

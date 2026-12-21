@@ -174,12 +174,18 @@
     "367": "A tarifa geral do provedor é obrigatória.",
     "368": "Cada tarifa por meio de pagamento precisa do seu meio de pagamento.",
     "369": "O identificador do reembolso é obrigatório.",
-    "370": "Só é possível reembolsar um pagamento aprovado."
-,
+    "370": "Só é possível reembolsar um pagamento aprovado.",
     "373": "O mínimo para pagar on-line não pode ser menor que o mínimo aceito pelo gateway.",
     "374": "O mínimo para pagar on-line deve ser maior que zero.",
     "375": "O provedor do repasse é obrigatório.",
     "376": "O identificador do repasse no provedor é obrigatório.",
-    "377": "Um repasse só é registrado com pelo menos um pagamento deste serviço."
+    "377": "Um repasse só é registrado com pelo menos um pagamento deste serviço.",
+    "381": "O gateway de uma conta conectada não muda ao substituir as chaves: desconecte-a e conecte-a ao outro gateway.",
+    "382": "Escolha a conta do gateway de onde saem os pagamentos a terceiros.",
+    "383": "A conta de recebimento não tem os pagamentos a terceiros conectados.",
+    "384": "O identificador do gateway no catálogo é obrigatório.",
+    "385": "Os mínimos do gateway devem ser maiores que zero.",
+    "386": "Todos os valores do gateway no catálogo devem estar na moeda do seu país.",
+    "387": "O link de instruções deve ser um endereço https completo."
   }
 }

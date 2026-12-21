@@ -59,7 +59,7 @@ public class WompiSettlementTest
     private readonly Mock<IWompiClient> client = new();
     private readonly Mock<ICurrencyGrpc> currencies = new();
 
-    private readonly MerchantCredentials credentials = new("Wompi", MerchantAccountEnvironment.Production, "pub_prod_tenant", new MerchantSecrets("prv_prod_tenant", "events", "integrity", null, null), null);
+    private readonly MerchantCredentials credentials = WompiCredentials.Of(MerchantAccountEnvironment.Production, WompiCredentials.Values("pub_prod_tenant", "prv_prod_tenant", "events", "integrity"));
 
     public WompiSettlementTest()
     {

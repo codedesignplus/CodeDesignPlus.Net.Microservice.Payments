@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
-using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Wompi;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Test.Services;
@@ -20,7 +19,7 @@ public class ShippedSettingsTest
 
     [Theory]
     [MemberData(nameof(Entrypoints))]
-    public void PaymentProviders_ShippedSettings_AreValidAndRouteColombiaToWompi(string entrypoint)
+    public void PaymentProviders_ShippedSettings_AreValidAndAnswerEachGatewayItsEventsUrl(string entrypoint)
     {
         // Arrange
         var options = Settings(entrypoint).GetSection(PaymentProvidersOptions.Section).Get<PaymentProvidersOptions>()!;
@@ -29,7 +28,21 @@ public class ShippedSettingsTest
         var errors = Validate(options);
 
         // Assert
-        Assert.Equal((0, "Wompi", MerchantAccountEnvironment.Sandbox), (errors.Count, options.ProviderFor("CO"), options.Environment));
+        Assert.Equal((0, "https://www.kappali.com/svc/ms-payments/api/Payment/notify/wompi/payouts"), (errors.Count, options.PayoutsEventsUrlOf("Wompi")));
+    }
+
+    [Theory]
+    [MemberData(nameof(Entrypoints))]
+    public void PaymentProviders_ShippedSettings_CarryNoTermsOfAGateway(string entrypoint)
+    {
+        // Arrange: rates, minimums and routing by country are data of the catalog of gateways (pendings/792).
+        var section = Settings(entrypoint).GetSection(PaymentProvidersOptions.Section);
+
+        // Act
+        var keys = section.GetChildren().Select(x => x.Key).ToList();
+
+        // Assert
+        Assert.DoesNotContain(keys, key => key is "Routing" or "DefaultFees" or "MinimumAmounts" or "Environment");
     }
 
     [Theory]

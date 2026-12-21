@@ -22,7 +22,7 @@ public class WompiProviderTest
     private readonly Mock<IWompiClient> client = new();
     private readonly Mock<ICurrencyGrpc> currencies = new();
 
-    private readonly MerchantCredentials credentials = new("Wompi", MerchantAccountEnvironment.Sandbox, "pub_test_tenant", new MerchantSecrets("prv_test_tenant", "test_events_secret", "test_integrity_secret", null, null), null);
+    private readonly MerchantCredentials credentials = WompiCredentials.Of(MerchantAccountEnvironment.Sandbox, WompiCredentials.Values("pub_test_tenant", "prv_test_tenant", "test_events_secret", "test_integrity_secret"));
 
     public WompiProviderTest()
     {
@@ -352,7 +352,7 @@ public class WompiProviderTest
     public async Task ValidateAsync_KeysOfDifferentEnvironments_AreRejectedWithoutCallingWompi()
     {
         // Act
-        var validation = await Provider().ValidateAsync("pub_test_tenant", new MerchantSecrets("prv_prod_tenant", "e", "i", null, null), CancellationToken.None);
+        var validation = await Provider().ValidateAsync(WompiCredentials.Values("pub_test_tenant", "prv_prod_tenant", "e", "i"), CancellationToken.None);
 
         // Assert
         Assert.False(validation.IsValid);
@@ -366,7 +366,7 @@ public class WompiProviderTest
         client.Setup(x => x.GetMerchantAsync("pub_test_tenant", It.IsAny<CancellationToken>())).ReturnsAsync((WompiMerchant?)null);
 
         // Act
-        var validation = await Provider().ValidateAsync("pub_test_tenant", credentials.Secrets, CancellationToken.None);
+        var validation = await Provider().ValidateAsync(credentials.Values, CancellationToken.None);
 
         // Assert
         Assert.False(validation.IsValid);
@@ -380,7 +380,7 @@ public class WompiProviderTest
         client.Setup(x => x.IsPrivateKeyAcceptedAsync("prv_test_tenant", It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         // Act
-        var validation = await Provider().ValidateAsync("pub_test_tenant", credentials.Secrets, CancellationToken.None);
+        var validation = await Provider().ValidateAsync(credentials.Values, CancellationToken.None);
 
         // Assert
         Assert.False(validation.IsValid);
@@ -394,7 +394,7 @@ public class WompiProviderTest
         client.Setup(x => x.IsPrivateKeyAcceptedAsync("prv_test_tenant", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
-        var validation = await Provider().ValidateAsync("pub_test_tenant", credentials.Secrets, CancellationToken.None);
+        var validation = await Provider().ValidateAsync(credentials.Values, CancellationToken.None);
 
         // Assert
         Assert.Equal((true, MerchantAccountEnvironment.Sandbox, "Comercio SAS"), (validation.IsValid, validation.Environment, validation.MerchantName));
@@ -408,7 +408,7 @@ public class WompiProviderTest
     public async Task ValidateAsync_SecretsOfAnotherEnvironment_AreRejectedWithoutCallingWompi(string eventsSecret, string integritySecret)
     {
         // Act
-        var validation = await Provider().ValidateAsync("pub_test_tenant", new MerchantSecrets("prv_test_tenant", eventsSecret, integritySecret, null, null), CancellationToken.None);
+        var validation = await Provider().ValidateAsync(WompiCredentials.Values("pub_test_tenant", "prv_test_tenant", eventsSecret, integritySecret), CancellationToken.None);
 
         // Assert
         Assert.Equal((false, AppErrors.MerchantSecretsEnvironmentMismatch.Code), (validation.IsValid, validation.Reason?.Code));
@@ -423,7 +423,7 @@ public class WompiProviderTest
         client.Setup(x => x.IsPrivateKeyAcceptedAsync("prv_prod_tenant", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
-        var validation = await Provider().ValidateAsync("pub_prod_tenant", new MerchantSecrets("prv_prod_tenant", "prod_events_secret", "prod_integrity_secret", null, null), CancellationToken.None);
+        var validation = await Provider().ValidateAsync(WompiCredentials.Values("pub_prod_tenant", "prv_prod_tenant", "prod_events_secret", "prod_integrity_secret"), CancellationToken.None);
 
         // Assert
         Assert.Equal((true, MerchantAccountEnvironment.Production), (validation.IsValid, validation.Environment));

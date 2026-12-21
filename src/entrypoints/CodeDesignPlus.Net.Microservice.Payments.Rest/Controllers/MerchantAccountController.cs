@@ -1,5 +1,10 @@
 using System.ComponentModel;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ConnectMerchantAccount;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ConnectMerchantAccountPayouts;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.DisconnectMerchantAccountPayouts;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Queries.GetConnectableGateways;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Queries.GetPayoutSourceAccounts;
+using CodeDesignPlus.Net.Microservice.Payments.Application.PaymentGatewayCountry.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.DisconnectMerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ReplaceMerchantAccountKeys;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.SetMerchantAccountFeeSchedule;
@@ -14,13 +19,14 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataT
 namespace CodeDesignPlus.Net.Microservice.Payments.Rest.Controllers;
 
 /// <summary>
-/// Collection account: the merchant the tenant of the request has at the payment provider, which receives the money
-/// its payers pay online. Connect it with the keys of the provider's panel, set the rates the provider charges and the
-/// smallest amount that is collected online.
+/// Collection account: the merchant the tenant of the request has at a payment gateway, which receives the money its
+/// payers pay online and, when the gateway can, pays third parties. Choose the gateway among the ones offered in the
+/// tenant's country, connect it with the credentials of its panel, set the rates it charges and the smallest amount that
+/// is collected online.
 /// </summary>
 /// <remarks>
-/// The keys go in and never come back: the responses carry only the public key and the last four characters of each
-/// secret.
+/// The credentials go in and never come back: the responses carry the value of the public ones and only the last four
+/// characters of each secret.
 /// </remarks>
 /// <param name="mediator">Mediator instance for sending commands and queries.</param>
 /// <param name="user">The user in session, whose tenant owns the account.</param>
@@ -33,8 +39,10 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// Gets the collection account
     /// </summary>
     /// <remarks>
-    /// A tenant that has not connected its keys yet gets an account in status <c>PendingConnection</c>, with the
-    /// provider's default rates and minimums. <c>eventsUrl</c> is the webhook URL to configure on the provider's panel.
+    /// A tenant that has not connected a gateway yet gets an account in status <c>PendingConnection</c>, without gateway,
+    /// rates or minimums: <c>GET gateways</c> lists the ones it can connect. Once connected, <c>eventsUrl</c> and
+    /// <c>payoutsEventsUrl</c> are the webhook URLs to configure on the gateway's panel, and the rates and minimums are
+    /// the tenant's own or, without them, the ones of the catalog of its gateway in its country.
     /// </remarks>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The collection account, without secrets.</returns>
@@ -49,15 +57,37 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
+    /// Lists the gateways the collection account can connect to
+    /// </summary>
+    /// <remarks>
+    /// The ones the catalog offers in the country of the tenant of the request: for each, what it can do, the credentials
+    /// it asks for (with their labels, help and steps in the language of the request) and its rates, minimums and
+    /// instructions link in that country.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The gateways that can be connected.</returns>
+    [HttpGet("gateways")]
+    [Description("Consultar las pasarelas que se pueden conectar")]
+    [ProducesResponseType<List<PaymentGatewayOfferDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetConnectableGateways(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetConnectableGatewaysQuery(), cancellationToken);
+
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Connects the collection account
     /// </summary>
     /// <remarks>
-    /// The keys are checked with the provider before anything is stored, and the secrets are kept in a secrets vault. Keys of
-    /// the wrong environment for this deployment (test keys in production, for example), keys the provider rejects or
-    /// an account that is already connected are rejected with a 400. To change the keys of a connected account, replace
-    /// them instead.
+    /// Choose one of the gateways of <c>GET gateways</c> and send its collection credentials by the keys it declares. They
+    /// are checked against that declaration and with the gateway before anything is stored, and the secret ones are kept
+    /// in a secrets vault. The account takes the environment of the credentials (test or live). A gateway not offered in the
+    /// tenant's country, a missing or malformed credential, credentials of mixed environments, credentials the gateway
+    /// rejects or an account that is already connected are rejected with a 400. To change the credentials of a connected
+    /// account, replace them instead; to change the gateway, disconnect it first.
     /// </remarks>
-    /// <param name="command">The keys of the merchant.</param>
+    /// <param name="command">The gateway and its collection credentials.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The connected account, without secrets.</returns>
     [HttpPost("connect")]
@@ -74,11 +104,11 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// Replaces the keys of the collection account
     /// </summary>
     /// <remarks>
-    /// For when the keys were rotated on the provider's panel. The new keys are checked with the provider before they
-    /// replace the old ones. Keys that do not work for this deployment or an account that is not connected are rejected
-    /// with a 400.
+    /// For when the credentials were rotated on the gateway's panel: the collection credentials of the same gateway, by
+    /// the keys it declares. They are checked with the gateway before they replace the old ones; the payouts stay
+    /// connected. Credentials that do not work or an account that is not connected are rejected with a 400.
     /// </remarks>
-    /// <param name="command">The new keys of the merchant.</param>
+    /// <param name="command">The new collection credentials.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The account with its new keys, without secrets.</returns>
     [HttpPut("keys")]
@@ -95,8 +125,9 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// Sets the rates of the provider
     /// </summary>
     /// <remarks>
-    /// The rates the provider charges the tenant, as its contract says: a default rate and, optionally, one per payment
-    /// method. They compute the commission of the payments approved from now on. Percentages go as they are written
+    /// The rates the gateway charges the tenant, as its contract says, when they differ from the ones of the catalog: a
+    /// default rate and, optionally, one per payment method. They compute the commission of the payments approved from now
+    /// on. Percentages go as they are written
     /// (<c>2.65</c> for 2.65 %) and the fixed amount in major units (pesos, not cents); the response gives them back in
     /// basis points and minor units.
     /// </remarks>
@@ -117,9 +148,9 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     /// Sets the minimum amount collected online
     /// </summary>
     /// <remarks>
-    /// The smallest payment the tenant accepts online, in major units (pesos, not cents). It can raise the provider's
-    /// minimum, never lower it: a minimum below the provider's is rejected with a 400. Send <c>null</c> to keep only the
-    /// provider's minimum.
+    /// The smallest payment the tenant accepts online, in major units (pesos, not cents). It can raise the minimum of its
+    /// gateway in the catalog of its country, never lower it: a minimum below the gateway's is rejected with a 400, and so
+    /// is one set before connecting a gateway. Send <c>null</c> to keep only the gateway's minimum.
     /// </remarks>
     /// <param name="command">The minimum, or <c>null</c>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -164,11 +195,93 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     }
 
     /// <summary>
+    /// Lists the accounts payouts can be paid from
+    /// </summary>
+    /// <remarks>
+    /// Asks the gateway of the connected account, in its environment, with the payouts credentials about to be connected
+    /// (nothing is stored): each account with its type, bank, masked number, status and balance in minor units. The one
+    /// with <c>isSuggested</c> is the gateway's own balance (the Wompi Cuenta), where the collected money is. Credentials of
+    /// the other environment or rejected ones answer 400; a gateway that does not answer, 503.
+    /// </remarks>
+    /// <param name="query">The payouts credentials, by the keys the gateway declares.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The source accounts.</returns>
+    [HttpPost("payouts/source-accounts")]
+    [Description("Consultar las cuentas de origen de los pagos a terceros")]
+    [ProducesResponseType<List<PayoutSourceAccountOptionDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<IActionResult> GetPayoutSourceAccounts([FromBody] GetPayoutSourceAccountsQuery query, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await mediator.Send(query, cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CodeDesignPlusException exception) when (TransientFailures.IsTransient(exception))
+        {
+            return Problem(detail: exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    /// <summary>
+    /// Connects the payouts of the collection account
+    /// </summary>
+    /// <remarks>
+    /// The payouts credentials, by the keys the gateway declares, and the source account chosen among the ones of
+    /// <c>POST payouts/source-accounts</c>. They are checked with the gateway in the environment of the account before
+    /// anything is stored, and the secret ones are kept in a secrets vault. Sending them again replaces the ones there
+    /// were. An account that is not connected, a gateway that does not pay third parties, credentials of the other
+    /// environment or rejected ones, or a source account the gateway does not list answer 400; a gateway that does not
+    /// answer, 503.
+    /// </remarks>
+    /// <param name="command">The payouts credentials and the source account.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account with its payouts, without secrets.</returns>
+    [HttpPut("payouts")]
+    [Description("Conectar los pagos a terceros de la cuenta de recaudo")]
+    [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public async Task<IActionResult> ConnectPayouts([FromBody] ConnectMerchantAccountPayoutsCommand command, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await mediator.Send(command, cancellationToken);
+
+            return Ok(result);
+        }
+        catch (CodeDesignPlusException exception) when (TransientFailures.IsTransient(exception))
+        {
+            return Problem(detail: exception.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    /// <summary>
+    /// Disconnects the payouts of the collection account
+    /// </summary>
+    /// <remarks>
+    /// Deletes the payouts credentials and the source account; the account keeps collecting. An account without payouts
+    /// is rejected with a 400.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account without payouts.</returns>
+    [HttpDelete("payouts")]
+    [Description("Desconectar los pagos a terceros de la cuenta de recaudo")]
+    [ProducesResponseType<MerchantAccountDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DisconnectPayouts(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new DisconnectMerchantAccountPayoutsCommand(), cancellationToken);
+
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Disconnects the collection account
     /// </summary>
     /// <remarks>
-    /// Deletes the keys and leaves the account <c>Disabled</c>: online payments stop until it is connected again. An
-    /// account that is not connected is rejected with a 400.
+    /// Deletes every credential, collection and payouts, forgets the gateway and leaves the account <c>Disabled</c>: online
+    /// payments stop until it is connected again, to the same gateway or to another one. An account that is not connected
+    /// is rejected with a 400.
     /// </remarks>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The account was disconnected.</returns>

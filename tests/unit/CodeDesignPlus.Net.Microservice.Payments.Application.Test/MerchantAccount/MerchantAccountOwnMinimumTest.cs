@@ -1,5 +1,8 @@
 using CodeDesignPlus.Net.gRpc.Clients.Abstractions;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Gateways;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.SetMerchantAccountMinimumAmount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
@@ -10,16 +13,16 @@ using DomainErrors = CodeDesignPlus.Net.Microservice.Payments.Domain.Errors;
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Test.MerchantAccount;
 
 /// <summary>
-/// A property sets its own minimum to pay online on its collection account (pendings/660): it can raise the provider's
-/// ($1.500 for Wompi), never lower it, and what is charged online is the larger of the two.
+/// A property sets its own minimum to pay online on its collection account (pendings/660): it can raise the one its gateway
+/// publishes in the catalog of its country ($1.500 for Wompi in Colombia, pendings/792), never lower it, and what is
+/// charged online is the larger of the two.
 /// </summary>
 public class MerchantAccountOwnMinimumTest
 {
     private static readonly PaymentProvidersOptions ProviderOptions = new()
     {
         DefaultReturnUrl = new Uri("https://www.example.com/return"),
-        EventsUrl = new Uri("https://www.example.com/notify/wompi"),
-        MinimumAmounts = new() { ["Wompi"] = new() { ["COP"] = 150_000L } },
+        EventsBaseUrl = new Uri("https://www.example.com/notify/")
     };
 
     private readonly Mock<IMerchantAccountRepository> repository = new();
@@ -28,6 +31,7 @@ public class MerchantAccountOwnMinimumTest
     private readonly Mock<ICurrencyGrpc> currencies = new();
     private readonly List<IDomainEvent> published = [];
     private readonly MerchantAccountAggregate account = TestData.ActiveAccount();
+    private PaymentGatewayCountryAggregate catalog = TestData.WompiColombia();
 
     public MerchantAccountOwnMinimumTest()
     {
@@ -123,25 +127,53 @@ public class MerchantAccountOwnMinimumTest
     public void Effective_OwnMinimumBelowTheProviderOne_KeepsTheProviderOne()
     {
         // Act
-        var minimum = ProviderOptions.EffectiveMinimumFor("Wompi", "COP", Money.FromLong(100_000L, "COP"));
+        var minimum = PaymentGatewayTerms.EffectiveMinimum(Money.FromLong(150_000L, "COP"), Money.FromLong(100_000L, "COP"), "COP");
 
         // Assert
         Assert.Equal(150_000L, minimum!.Amount);
     }
 
     [Fact]
-    public void From_AccountWithoutOwnMinimum_ShowsTheProviderOne()
+    public async Task Set_CatalogRaisedItsMinimum_RefusesTheOldOne()
+    {
+        // Arrange: the Super Admin raised Wompi's minimum in Colombia to $2.000.
+        catalog = TestData.WompiColombia(minimumCollect: 200_000L);
+
+        // Act
+        var error = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handle(new MoneyInput(1_500m, "COP")));
+
+        // Assert
+        Assert.Equal(DomainErrors.MinimumAmountBelowProviderMinimum.GetCode(), error.Code);
+    }
+
+    [Fact]
+    public async Task Set_AccountWithoutGateway_IsRefused()
+    {
+        // Arrange
+        repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.PendingAccount());
+
+        // Act
+        var error = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Handle(new MoneyInput(5_000m, "COP")));
+
+        // Assert
+        Assert.Equal(Errors.MerchantAccountHasNoGateway.GetCode(), error.Code);
+    }
+
+    [Fact]
+    public async Task From_AccountWithoutOwnMinimum_ShowsTheProviderOne()
     {
         // Act
-        var dto = MerchantAccountDto.From(account, ProviderOptions);
+        var dto = await Views().ViewAsync(account, CancellationToken.None);
 
         // Assert
         Assert.Equal(((Money?)null, 150_000L, 150_000L), (dto.MinimumAmount, Assert.Single(dto.MinimumAmounts).Amount, Assert.Single(dto.ProviderMinimumAmounts).Amount));
     }
 
+    private MerchantAccountViews Views() => new(TestData.Terms(catalog), TestData.NoGateways(), Microsoft.Extensions.Options.Options.Create(ProviderOptions));
+
     private Task<MerchantAccountDto> Handle(MoneyInput? minimum)
     {
-        var handler = new SetMerchantAccountMinimumAmountCommandHandler(repository.Object, user.Object, pubsub.Object, currencies.Object, Microsoft.Extensions.Options.Options.Create(ProviderOptions));
+        var handler = new SetMerchantAccountMinimumAmountCommandHandler(repository.Object, user.Object, pubsub.Object, currencies.Object, TestData.Terms(catalog), Views());
 
         return handler.Handle(new SetMerchantAccountMinimumAmountCommand(minimum), CancellationToken.None).AsTask();
     }

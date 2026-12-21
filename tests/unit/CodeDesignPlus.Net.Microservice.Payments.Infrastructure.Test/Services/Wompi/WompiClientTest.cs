@@ -102,7 +102,7 @@ public class WompiClientTest
     {
         // Arrange
         handler.Answer = """{"data":[]}""";
-        var credentials = new MerchantCredentials("Wompi", environment, "pub_x", new MerchantSecrets("prv_x", "events", "integrity", "principal", "api-key"), "source");
+        var credentials = WompiCredentials.Of(environment, WompiCredentials.Values("pub_x", "prv_x", "events", "integrity", "principal", "api-key"), "source");
 
         // Act
         await Client().GetBanksAsync(credentials, CancellationToken.None);

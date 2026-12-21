@@ -1,4 +1,5 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Gateways;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
@@ -6,89 +7,140 @@ using Microsoft.Extensions.Logging;
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands;
 
 /// <summary>
-/// The keys a tenant pastes to connect its collection account.
-/// </summary>
-/// <param name="PublicKey">The merchant's public key.</param>
-/// <param name="PrivateKey">The merchant's private key.</param>
-/// <param name="EventsSecret">The secret the provider signs its events with.</param>
-/// <param name="IntegritySecret">The secret that signs the hosted page.</param>
-/// <param name="PayoutsPrincipalId">User principal of the payouts API, when payouts are connected.</param>
-/// <param name="PayoutsApiKey">Key of the payouts API, when payouts are connected.</param>
-/// <param name="PayoutsSourceAccountId">Provider account the payouts are paid from, when payouts are connected.</param>
-public sealed record MerchantKeys(string PublicKey, string PrivateKey, string EventsSecret, string IntegritySecret, string? PayoutsPrincipalId, string? PayoutsApiKey, string? PayoutsSourceAccountId)
-{
-    /// <summary>
-    /// Never prints a secret.
-    /// </summary>
-    /// <returns>A redacted description.</returns>
-    public override string ToString() => $"{nameof(MerchantKeys)} {{ PublicKey = {PublicKey} }}";
-}
-
-/// <summary>
-/// Validates the keys a tenant pastes and encrypts their secrets with the Vault.
+/// Validates the credentials a tenant pastes and seals their secrets with the Vault.
 /// </summary>
 public interface IMerchantAccountConnector
 {
     /// <summary>
-    /// Validates the keys against the provider of the account and encrypts their secrets, bound to its tenant.
+    /// Validates the collection credentials of a gateway, against its declaration and against the gateway, and seals the
+    /// secret ones, bound to the tenant of the account.
     /// </summary>
-    /// <param name="account">The account the keys are for; it must already have its provider.</param>
-    /// <param name="keys">The keys the tenant pasted.</param>
+    /// <param name="account">The account the credentials are for.</param>
+    /// <param name="gateway">Code of the gateway the tenant chose; it must be offered in the tenant's country.</param>
+    /// <param name="credentials">The credentials the tenant pasted, by key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>What the account keeps of the keys.</returns>
-    /// <exception cref="CodeDesignPlus.Net.Exceptions.CodeDesignPlusException">Thrown when the provider rejects the keys or they are not all of one environment.</exception>
-    Task<MerchantConnection> ValidateAndStoreAsync(MerchantAccountAggregate account, MerchantKeys keys, CancellationToken cancellationToken);
+    /// <returns>What the account keeps of the credentials.</returns>
+    /// <exception cref="CodeDesignPlus.Net.Exceptions.CodeDesignPlusException">Thrown when the gateway is not offered, a credential is wrong or the gateway rejects them.</exception>
+    Task<MerchantConnection> ValidateCollectAsync(MerchantAccountAggregate account, string gateway, IReadOnlyDictionary<string, string>? credentials, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The accounts the gateway of a connected account can pay third parties from, asked with the payouts credentials the
+    /// tenant pasted. It validates them in passing.
+    /// </summary>
+    /// <param name="account">The connected account.</param>
+    /// <param name="credentials">The payouts credentials, by key.</param>
+    /// <param name="currency">ISO 4217 currency the balances are expressed in.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The source accounts.</returns>
+    Task<IReadOnlyList<PayoutSourceAccountOption>> ListSourceAccountsAsync(MerchantAccountAggregate account, IReadOnlyDictionary<string, string>? credentials, string currency, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Validates the payouts credentials in the environment of the account and seals the secret ones.
+    /// </summary>
+    /// <param name="account">The connected account.</param>
+    /// <param name="credentials">The payouts credentials, by key.</param>
+    /// <param name="sourceAccountId">The account the payouts are paid from, one of the ones the gateway lists.</param>
+    /// <param name="currency">ISO 4217 currency of the tenant.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What the account keeps of the payouts.</returns>
+    Task<PayoutsConnection> ValidatePayoutsAsync(MerchantAccountAggregate account, IReadOnlyDictionary<string, string>? credentials, string sourceAccountId, string currency, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// Validates the keys before anything is stored: a tenant that pastes the wrong ones keeps the ones that worked.
+/// Validates the credentials before anything is stored: a tenant that pastes the wrong ones keeps the ones that worked.
 /// </summary>
-public sealed class MerchantAccountConnector(IPaymentProviderFactory providers, IMerchantSecretCipher cipher, ILogger<MerchantAccountConnector> logger) : IMerchantAccountConnector
+public sealed class MerchantAccountConnector(IPaymentProviderFactory providers, IPaymentGatewayCountryRepository catalog, IMerchantSecretCipher cipher, ILogger<MerchantAccountConnector> logger) : IMerchantAccountConnector
 {
     /// <inheritdoc/>
-    public async Task<MerchantConnection> ValidateAndStoreAsync(MerchantAccountAggregate account, MerchantKeys keys, CancellationToken cancellationToken)
+    public async Task<MerchantConnection> ValidateCollectAsync(MerchantAccountAggregate account, string gateway, IReadOnlyDictionary<string, string>? credentials, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(account);
-        ArgumentNullException.ThrowIfNull(keys);
 
-        ApplicationGuard.IsNullOrEmpty(account.Provider, Errors.NoPaymentProviderForCountry);
+        var adapter = providers.FindGateway(gateway);
 
-        var payoutsFields = new[] { keys.PayoutsPrincipalId, keys.PayoutsApiKey, keys.PayoutsSourceAccountId };
-        var withPayouts = payoutsFields.All(x => !string.IsNullOrWhiteSpace(x));
+        ApplicationGuard.IsNull(adapter, Errors.PaymentProviderNotSupported);
 
-        ApplicationGuard.IsTrue(!withPayouts && payoutsFields.Any(x => !string.IsNullOrWhiteSpace(x)), Errors.PayoutsCredentialsAreIncomplete);
+        var code = adapter!.Code;
+        var offered = await catalog.GetOfferedByCountryAsync(account.Country, cancellationToken);
 
-        if (withPayouts)
-        {
-            // Fails when the provider cannot pay third parties, before any key is stored.
-            providers.GetPayouts(account.Provider!);
-        }
+        ApplicationGuard.IsFalse(offered.Exists(x => string.Equals(x.Gateway, code, StringComparison.OrdinalIgnoreCase)), Errors.PaymentGatewayIsNotOffered.With(code));
 
-        var secrets = new MerchantSecrets(keys.PrivateKey.Trim(), keys.EventsSecret.Trim(), keys.IntegritySecret.Trim(), withPayouts ? keys.PayoutsPrincipalId!.Trim() : null, withPayouts ? keys.PayoutsApiKey!.Trim() : null);
-        var publicKey = keys.PublicKey.Trim();
+        var validated = GatewayCredentialsValidator.Validate(adapter, GatewayCredentialGroup.Collect, credentials);
 
-        var validation = await providers.GetCredentials(account.Provider!).ValidateAsync(publicKey, secrets, cancellationToken);
+        var validation = await providers.GetCredentials(code).ValidateAsync(validated.Values, cancellationToken);
 
         if (!validation.IsValid)
         {
-            logger.LogWarning("The keys of the collection account of tenant {Tenant} were rejected by {Provider}: {Reason}", account.Tenant, account.Provider, validation.Reason?.Code);
+            logger.LogWarning("The keys of the collection account of tenant {Tenant} were rejected by {Provider}: {Reason}", account.Tenant, code, validation.Reason?.Code);
         }
 
         ApplicationGuard.IsFalse(validation.IsValid, Errors.MerchantKeysWereRejected);
 
-        // The account takes the environment of its keys (pendings/660): test and live accounts live side by side in one
-        // deployment, and every call for the account goes to the API of that environment.
-        var sealedSecrets = await cipher.SealAsync(account.Tenant, secrets, cancellationToken);
+        // The account takes the environment of its credentials (pendings/660): test and live accounts live side by side in
+        // one deployment, and every call for the account goes to the API of that environment.
+        var environment = validation.Environment ?? validated.Environment;
 
-        return new MerchantConnection(
-            validation.Environment!.Value,
-            publicKey,
-            validation.MerchantName,
-            sealedSecrets,
-            MerchantSecrets.HintOf(secrets.PrivateKey),
-            MerchantSecrets.HintOf(secrets.EventsSecret),
-            MerchantSecrets.HintOf(secrets.IntegritySecret),
-            withPayouts ? keys.PayoutsSourceAccountId!.Trim() : null,
-            withPayouts ? MerchantSecrets.HintOf(secrets.PayoutsApiKey!) : null);
+        ApplicationGuard.IsNull(environment, Errors.MerchantKeysWereRejected);
+
+        var stored = await StoreAsync(account.Tenant, adapter, GatewayCredentialGroup.Collect, validated.Values, cancellationToken);
+
+        return new MerchantConnection(code, environment!.Value, validation.MerchantName, stored);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PayoutSourceAccountOption>> ListSourceAccountsAsync(MerchantAccountAggregate account, IReadOnlyDictionary<string, string>? credentials, string currency, CancellationToken cancellationToken)
+    {
+        var (_, _, options) = await AskSourceAccountsAsync(account, credentials, currency, cancellationToken);
+
+        return options;
+    }
+
+    /// <inheritdoc/>
+    public async Task<PayoutsConnection> ValidatePayoutsAsync(MerchantAccountAggregate account, IReadOnlyDictionary<string, string>? credentials, string sourceAccountId, string currency, CancellationToken cancellationToken)
+    {
+        var (adapter, values, options) = await AskSourceAccountsAsync(account, credentials, currency, cancellationToken);
+
+        var chosen = options.FirstOrDefault(x => string.Equals(x.Id, sourceAccountId?.Trim(), StringComparison.Ordinal));
+
+        ApplicationGuard.IsNull(chosen, Errors.PayoutsSourceAccountIsNotListed);
+
+        var stored = await StoreAsync(account.Tenant, adapter, GatewayCredentialGroup.Payouts, values, cancellationToken);
+
+        return new PayoutsConnection(stored, new PayoutsSourceAccount(chosen!.Id, chosen.AccountType, chosen.BankName, chosen.MaskedNumber));
+    }
+
+    private async Task<(IPaymentGateway Adapter, CredentialValues Values, IReadOnlyList<PayoutSourceAccountOption> Options)> AskSourceAccountsAsync(MerchantAccountAggregate account, IReadOnlyDictionary<string, string>? credentials, string currency, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        ApplicationGuard.IsTrue(account.Status is not (MerchantAccountStatus.Active or MerchantAccountStatus.Invalid) || account.Environment is null, Domain.Errors.MerchantAccountIsNotConnected);
+
+        var adapter = providers.FindGateway(account.Provider);
+
+        ApplicationGuard.IsNull(adapter, Errors.PaymentProviderNotSupported);
+
+        // Fails when the gateway cannot pay third parties, before asking it anything.
+        var payouts = providers.GetPayouts(adapter!.Code);
+
+        var validated = GatewayCredentialsValidator.Validate(adapter, GatewayCredentialGroup.Payouts, credentials);
+
+        // The payouts credentials tell no environment by their format: only the API of the account's environment answering
+        // to them does, and the adapter tells apart the ones of the other environment.
+        var options = await payouts.GetSourceAccountsAsync(account.Environment!.Value, validated.Values, currency, cancellationToken);
+
+        return (adapter, validated.Values, options);
+    }
+
+    private async Task<StoredCredentials> StoreAsync(Guid tenant, IPaymentGateway adapter, GatewayCredentialGroup group, CredentialValues values, CancellationToken cancellationToken)
+    {
+        var declared = adapter.Declaration.Of(group);
+
+        var clear = declared.Where(x => !x.IsSecret).ToDictionary(x => x.Key, x => values.Find(x.Key)!, StringComparer.Ordinal);
+        var secrets = declared.Where(x => x.IsSecret).ToDictionary(x => x.Key, x => values.Find(x.Key)!, StringComparer.Ordinal);
+
+        var sealedSecrets = secrets.Count == 0 ? [] : await cipher.SealAsync(tenant, secrets, cancellationToken);
+        var hints = secrets.ToDictionary(x => x.Key, x => CredentialValues.HintOf(x.Value), StringComparer.Ordinal);
+
+        return StoredCredentials.Create(clear, sealedSecrets, hints);
     }
 }

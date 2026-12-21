@@ -18,7 +18,7 @@ public interface IMerchantSecretsCache
     /// <param name="accountId">The merchant account.</param>
     /// <param name="version">The version of the account the secrets were decrypted from.</param>
     /// <returns>The secrets, or null.</returns>
-    MerchantSecrets? Get(Guid accountId, long version);
+    CredentialValues? Get(Guid accountId, long version);
 
     /// <summary>
     /// Caches the secrets of an account at a version, dropping those of any earlier version.
@@ -26,7 +26,7 @@ public interface IMerchantSecretsCache
     /// <param name="accountId">The merchant account.</param>
     /// <param name="version">The version of the account the secrets were decrypted from.</param>
     /// <param name="secrets">The decrypted secrets.</param>
-    void Set(Guid accountId, long version, MerchantSecrets secrets);
+    void Set(Guid accountId, long version, CredentialValues secrets);
 
     /// <summary>
     /// Forgets the secrets of an account: its keys were replaced, disconnected or purged.

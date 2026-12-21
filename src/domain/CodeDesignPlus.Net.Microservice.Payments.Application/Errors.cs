@@ -110,4 +110,20 @@ public class Errors: IErrorCodes
     // Disbursement asked by another service over gRPC (Kappali pendings/802): the rejections travel in the response.
     public static readonly Error BeneficiaryIsNotRegistered = new("379");
     public static readonly Error CommissionTakesTheWholeAmount = new("380");
+
+    // Generic collection account and catalog of gateways by country (pendings/660, block 1; pendings/792)
+    public static readonly Error PaymentGatewayIsNotOffered = new("388");
+    public static readonly Error PaymentGatewayHasNoSuchCredentials = new("389");
+    public static readonly Error CredentialIsNotDeclared = new("390");
+    public static readonly Error CredentialIsMissing = new("391");
+    public static readonly Error CredentialFormatIsInvalid = new("392");
+    public static readonly Error CredentialsEnvironmentMismatch = new("393");
+    public static readonly Error PaymentGatewayCountryAlreadyExists = new("394");
+    public static readonly Error PaymentGatewayCountryNotFound = new("395");
+    public static readonly Error PaymentGatewayCountryIsInUse = new("396");
+    public static readonly Error PayoutsCredentialsAreFromOtherEnvironment = new("397");
+    public static readonly Error PayoutsCredentialsWereRejected = new("398");
+    public static readonly Error PayoutsSourceAccountIsNotListed = new("399");
+    public static readonly Error MerchantAccountHasNoGateway = new("400");
+    public static readonly Error PaymentGatewayCannotPayThirdPartiesInCatalog = new("401");
 }

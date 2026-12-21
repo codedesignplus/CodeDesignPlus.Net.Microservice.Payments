@@ -1,0 +1,70 @@
+{
+  "es": {
+    "name": "Wompi",
+    "description": "Pasarela de pagos de Bancolombia: recibe pagos en línea con tarjeta, PSE, Nequi y otros medios, y hace pagos a terceros desde la Wompi Cuenta.",
+    "groups": {
+      "Collect": { "title": "Recaudo", "help": "Las cuatro llaves con las que Wompi recibe los pagos en línea. Encuéntralas en el panel de comercios de Wompi, en Desarrollo > Programadores. Todas deben ser del mismo ambiente: de pruebas o de producción." },
+      "Payouts": { "title": "Pagos a terceros", "help": "Las llaves del producto Pagos a terceros, que se activa aparte en Wompi. Encuéntralas en Desarrollo > Programadores > Pagos a Terceros. Deben ser del mismo ambiente que las de recaudo." }
+    },
+    "credentials": {
+      "publicKey": { "label": "Llave pública", "help": "Identifica tu comercio en la página de pago. Empieza por pub_test_ en pruebas y por pub_prod_ en producción.", "steps": ["Entra al panel de comercios de Wompi.", "Abre Desarrollo > Programadores.", "Copia la llave pública."] },
+      "privateKey": { "label": "Llave privada", "help": "Con ella se consultan los pagos y las liquidaciones de tu comercio. Empieza por prv_test_ o prv_prod_.", "steps": ["En Desarrollo > Programadores, revela la llave privada.", "Cópiala completa."] },
+      "eventsSecret": { "label": "Secreto de eventos", "help": "Con él se comprueba que los avisos de pago vienen de Wompi. Empieza por test_events_ o prod_events_.", "steps": ["En Desarrollo > Programadores, busca Secretos para integración técnica.", "Copia el secreto de eventos."] },
+      "integritySecret": { "label": "Secreto de integridad", "help": "Firma cada pago para que nadie cambie el valor en la página de pago. Empieza por test_integrity_ o prod_integrity_.", "steps": ["En Desarrollo > Programadores, busca Secretos para integración técnica.", "Copia el secreto de integridad."] },
+      "payoutsUserPrincipalId": { "label": "ID Usuario principal", "help": "Identifica a tu comercio en Pagos a terceros.", "steps": ["Abre Desarrollo > Programadores y elige Pagos a Terceros arriba a la izquierda.", "Copia el ID Usuario principal."] },
+      "payoutsApiKey": { "label": "API Key", "help": "La llave con la que se envían los pagos a terceros. Wompi te pide el segundo factor de autenticación para revelarla.", "steps": ["En Pagos a Terceros, haz clic en el ícono junto a la API Key.", "Confirma con tu segundo factor de autenticación.", "Copia la llave."] },
+      "payoutsEventsSecret": { "label": "Secreto de eventos de pagos a terceros", "help": "Con él se comprueba que los avisos de los pagos a terceros vienen de Wompi. Es distinto del secreto de eventos del recaudo.", "steps": ["En Pagos a Terceros, busca Secretos para integración técnica.", "Copia el secreto de eventos."] }
+    }
+  },
+  "en": {
+    "name": "Wompi",
+    "description": "Bancolombia's payment gateway: collects online payments by card, PSE, Nequi and other methods, and pays third parties from the Wompi Cuenta.",
+    "groups": {
+      "Collect": { "title": "Collection", "help": "The four keys Wompi collects online payments with. Find them on Wompi's merchant panel, under Desarrollo > Programadores. All of them must be from the same environment: test or live." },
+      "Payouts": { "title": "Payouts to third parties", "help": "The keys of the Pagos a terceros product, which is activated apart in Wompi. Find them under Desarrollo > Programadores > Pagos a Terceros. They must be from the same environment as the collection keys." }
+    },
+    "credentials": {
+      "publicKey": { "label": "Public key", "help": "Identifies your merchant on the payment page. It starts with pub_test_ for test and pub_prod_ for live.", "steps": ["Sign in to Wompi's merchant panel.", "Open Desarrollo > Programadores.", "Copy the public key."] },
+      "privateKey": { "label": "Private key", "help": "Used to look up the payments and settlements of your merchant. It starts with prv_test_ or prv_prod_.", "steps": ["Under Desarrollo > Programadores, reveal the private key.", "Copy it complete."] },
+      "eventsSecret": { "label": "Events secret", "help": "Proves that the payment notices come from Wompi. It starts with test_events_ or prod_events_.", "steps": ["Under Desarrollo > Programadores, find Secretos para integración técnica.", "Copy the events secret."] },
+      "integritySecret": { "label": "Integrity secret", "help": "Signs each payment so nobody can change the amount on the payment page. It starts with test_integrity_ or prod_integrity_.", "steps": ["Under Desarrollo > Programadores, find Secretos para integración técnica.", "Copy the integrity secret."] },
+      "payoutsUserPrincipalId": { "label": "Principal user ID", "help": "Identifies your merchant in Pagos a terceros.", "steps": ["Open Desarrollo > Programadores and choose Pagos a Terceros at the top left.", "Copy the ID Usuario principal."] },
+      "payoutsApiKey": { "label": "API Key", "help": "The key payouts are sent with. Wompi asks for your second authentication factor to reveal it.", "steps": ["In Pagos a Terceros, click the icon next to the API Key.", "Confirm with your second authentication factor.", "Copy the key."] },
+      "payoutsEventsSecret": { "label": "Payouts events secret", "help": "Proves that the payout notices come from Wompi. It is not the events secret of the collection.", "steps": ["In Pagos a Terceros, find Secretos para integración técnica.", "Copy the events secret."] }
+    }
+  },
+  "pt": {
+    "name": "Wompi",
+    "description": "Gateway de pagamentos do Bancolombia: recebe pagamentos online com cartão, PSE, Nequi e outros meios, e faz pagamentos a terceiros a partir da Wompi Cuenta.",
+    "groups": {
+      "Collect": { "title": "Recebimento", "help": "As quatro chaves com que a Wompi recebe os pagamentos online. Encontre-as no painel de comércios da Wompi, em Desarrollo > Programadores. Todas devem ser do mesmo ambiente: de teste ou de produção." },
+      "Payouts": { "title": "Pagamentos a terceiros", "help": "As chaves do produto Pagos a terceros, que é ativado à parte na Wompi. Encontre-as em Desarrollo > Programadores > Pagos a Terceros. Devem ser do mesmo ambiente que as de recebimento." }
+    },
+    "credentials": {
+      "publicKey": { "label": "Chave pública", "help": "Identifica o seu comércio na página de pagamento. Começa com pub_test_ em teste e com pub_prod_ em produção.", "steps": ["Entre no painel de comércios da Wompi.", "Abra Desarrollo > Programadores.", "Copie a chave pública."] },
+      "privateKey": { "label": "Chave privada", "help": "Com ela são consultados os pagamentos e as liquidações do seu comércio. Começa com prv_test_ ou prv_prod_.", "steps": ["Em Desarrollo > Programadores, revele a chave privada.", "Copie-a completa."] },
+      "eventsSecret": { "label": "Segredo de eventos", "help": "Comprova que os avisos de pagamento vêm da Wompi. Começa com test_events_ ou prod_events_.", "steps": ["Em Desarrollo > Programadores, procure Secretos para integración técnica.", "Copie o segredo de eventos."] },
+      "integritySecret": { "label": "Segredo de integridade", "help": "Assina cada pagamento para que ninguém mude o valor na página de pagamento. Começa com test_integrity_ ou prod_integrity_.", "steps": ["Em Desarrollo > Programadores, procure Secretos para integración técnica.", "Copie o segredo de integridade."] },
+      "payoutsUserPrincipalId": { "label": "ID do usuário principal", "help": "Identifica o seu comércio em Pagos a terceros.", "steps": ["Abra Desarrollo > Programadores e escolha Pagos a Terceros no canto superior esquerdo.", "Copie o ID Usuario principal."] },
+      "payoutsApiKey": { "label": "API Key", "help": "A chave com que os pagamentos a terceiros são enviados. A Wompi pede o seu segundo fator de autenticação para revelá-la.", "steps": ["Em Pagos a Terceros, clique no ícone ao lado da API Key.", "Confirme com o seu segundo fator de autenticação.", "Copie a chave."] },
+      "payoutsEventsSecret": { "label": "Segredo de eventos de pagamentos a terceiros", "help": "Comprova que os avisos dos pagamentos a terceiros vêm da Wompi. É diferente do segredo de eventos do recebimento.", "steps": ["Em Pagos a Terceros, procure Secretos para integración técnica.", "Copie o segredo de eventos."] }
+    }
+  },
+  "fr": {
+    "name": "Wompi",
+    "description": "Passerelle de paiement de Bancolombia : encaisse les paiements en ligne par carte, PSE, Nequi et d'autres moyens, et paie des tiers depuis la Wompi Cuenta.",
+    "groups": {
+      "Collect": { "title": "Encaissement", "help": "Les quatre clés avec lesquelles Wompi encaisse les paiements en ligne. Vous les trouverez sur le panneau commerçants de Wompi, dans Desarrollo > Programadores. Elles doivent toutes être du même environnement : test ou production." },
+      "Payouts": { "title": "Paiements aux tiers", "help": "Les clés du produit Pagos a terceros, qui s'active à part chez Wompi. Vous les trouverez dans Desarrollo > Programadores > Pagos a Terceros. Elles doivent être du même environnement que celles de l'encaissement." }
+    },
+    "credentials": {
+      "publicKey": { "label": "Clé publique", "help": "Identifie votre commerce sur la page de paiement. Elle commence par pub_test_ en test et par pub_prod_ en production.", "steps": ["Connectez-vous au panneau commerçants de Wompi.", "Ouvrez Desarrollo > Programadores.", "Copiez la clé publique."] },
+      "privateKey": { "label": "Clé privée", "help": "Elle sert à consulter les paiements et les règlements de votre commerce. Elle commence par prv_test_ ou prv_prod_.", "steps": ["Dans Desarrollo > Programadores, affichez la clé privée.", "Copiez-la en entier."] },
+      "eventsSecret": { "label": "Secret des événements", "help": "Prouve que les avis de paiement viennent de Wompi. Il commence par test_events_ ou prod_events_.", "steps": ["Dans Desarrollo > Programadores, cherchez Secretos para integración técnica.", "Copiez le secret des événements."] },
+      "integritySecret": { "label": "Secret d'intégrité", "help": "Signe chaque paiement pour que personne ne change le montant sur la page de paiement. Il commence par test_integrity_ ou prod_integrity_.", "steps": ["Dans Desarrollo > Programadores, cherchez Secretos para integración técnica.", "Copiez le secret d'intégrité."] },
+      "payoutsUserPrincipalId": { "label": "ID de l'utilisateur principal", "help": "Identifie votre commerce dans Pagos a terceros.", "steps": ["Ouvrez Desarrollo > Programadores et choisissez Pagos a Terceros en haut à gauche.", "Copiez l'ID Usuario principal."] },
+      "payoutsApiKey": { "label": "API Key", "help": "La clé avec laquelle les paiements aux tiers sont envoyés. Wompi demande votre second facteur d'authentification pour l'afficher.", "steps": ["Dans Pagos a Terceros, cliquez sur l'icône à côté de l'API Key.", "Confirmez avec votre second facteur d'authentification.", "Copiez la clé."] },
+      "payoutsEventsSecret": { "label": "Secret des événements des paiements aux tiers", "help": "Prouve que les avis des paiements aux tiers viennent de Wompi. Il est différent du secret des événements de l'encaissement.", "steps": ["Dans Pagos a Terceros, cherchez Secretos para integración técnica.", "Copiez le secret des événements."] }
+    }
+  }
+}

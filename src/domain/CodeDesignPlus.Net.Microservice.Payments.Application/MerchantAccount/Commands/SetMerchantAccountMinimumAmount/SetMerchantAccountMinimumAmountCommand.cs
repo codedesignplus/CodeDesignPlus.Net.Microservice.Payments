@@ -1,8 +1,7 @@
 using CodeDesignPlus.Net.gRpc.Clients.Abstractions;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Gateways;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
 using CodeDesignPlus.Net.ValueObjects.Financial;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.SetMerchantAccountMinimumAmount;
 
@@ -29,9 +28,10 @@ public class Validator : AbstractValidator<SetMerchantAccountMinimumAmountComman
 
 /// <summary>
 /// Converts the minimum to minor units and keeps it on the account, checked against the provider's (error 373). The account
-/// must exist: it is born with the tenant.
+/// must exist (it is born with the tenant) and be connected to a gateway: the floor is the gateway's minimum in the
+/// catalog of the tenant's country.
 /// </summary>
-public class SetMerchantAccountMinimumAmountCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IOptions<PaymentProvidersOptions> options) : ICommandHandler<SetMerchantAccountMinimumAmountCommand, MerchantAccountDto>
+public class SetMerchantAccountMinimumAmountCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IPaymentGatewayTerms terms, IMerchantAccountViews views) : ICommandHandler<SetMerchantAccountMinimumAmountCommand, MerchantAccountDto>
 {
     /// <summary>
     /// Sets the minimum.
@@ -49,15 +49,12 @@ public class SetMerchantAccountMinimumAmountCommandHandler(IMerchantAccountRepos
         var current = await repository.GetByTenantAsync(tenant, cancellationToken);
 
         ApplicationGuard.IsNull(current, Errors.MerchantAccountNotFound);
+        ApplicationGuard.IsNullOrEmpty(current!.Provider!, Errors.MerchantAccountHasNoGateway);
 
-        Money? minimum = null;
-
-        if (request.MinimumAmount is { } input)
-        {
-            var currency = await currencyGrpc.GetCurrencyAsync(code: input.Currency, cancellationToken: cancellationToken);
-
-            minimum = input.ToMoney(currency.DecimalDigits);
-        }
+        // Converted with the decimals ms-locations declares for the currency; the floor is the gateway's minimum in that same
+        // currency in the catalog of the tenant's country.
+        var minimum = request.MinimumAmount is null ? null : await ToMinorUnitsAsync(request.MinimumAmount, cancellationToken);
+        var gatewayMinimum = minimum is null ? null : (await terms.FindAsync(current.Provider!, current.Country, minimum.Currency, cancellationToken))?.MinimumCollectAmount;
 
         MerchantAccountAggregate saved = current!;
 
@@ -65,11 +62,18 @@ public class SetMerchantAccountMinimumAmountCommandHandler(IMerchantAccountRepos
         {
             saved = account;
 
-            return account.SetMinimumAmount(minimum, options.Value.MinimumAmountFor(account.Provider, minimum?.Currency), user.IdUser);
+            return account.SetMinimumAmount(minimum, gatewayMinimum, user.IdUser);
         }, cancellationToken);
 
         await pubsub.PublishAsync(saved.GetAndClearEvents(), cancellationToken);
 
-        return MerchantAccountDto.From(saved, options.Value);
+        return await views.ViewAsync(saved, cancellationToken);
+    }
+
+    private async Task<Money> ToMinorUnitsAsync(MoneyInput input, CancellationToken cancellationToken)
+    {
+        var currency = await currencyGrpc.GetCurrencyAsync(code: input.Currency, cancellationToken: cancellationToken);
+
+        return input.ToMoney(currency.DecimalDigits);
     }
 }

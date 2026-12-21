@@ -1,8 +1,7 @@
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Gateways;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Common.Fees;
 
@@ -25,14 +24,15 @@ public interface IProviderFeeCalculator
 }
 
 /// <summary>
-/// Computes the commission with the rates of the tenant's collection account, or with the provider's default of the
-/// deployment when the tenant has not set them; the platform's own account always pays the default.
+/// Computes the commission with the rates of the tenant's collection account, or with the ones its gateway publishes in
+/// the catalog for the tenant's country when the tenant has not set them; the platform's own account always pays the
+/// ones of the catalog for the currency of the payment.
 /// </summary>
 /// <remarks>
 /// What the provider reports prevails. Any difference against the calculation is logged, with no tolerance: it means
 /// the rates of the account are not the ones of the tenant's contract.
 /// </remarks>
-public sealed class ProviderFeeCalculator(IMerchantAccountRepository accounts, IOptions<PaymentProvidersOptions> options, ILogger<ProviderFeeCalculator> logger) : IProviderFeeCalculator
+public sealed class ProviderFeeCalculator(IMerchantAccountRepository accounts, IPaymentGatewayTerms terms, ILogger<ProviderFeeCalculator> logger) : IProviderFeeCalculator
 {
     /// <inheritdoc/>
     public async Task<ProviderFee?> ForAsync(PaymentAggregate payment, Money? captured, string? paymentMethodType, ProviderFee? reported, CancellationToken cancellationToken)
@@ -63,11 +63,12 @@ public sealed class ProviderFeeCalculator(IMerchantAccountRepository accounts, I
 
     private async Task<ProviderFee?> CalculateAsync(PaymentAggregate payment, Money captured, string? paymentMethodType, CancellationToken cancellationToken)
     {
-        var schedule = payment.PlatformAccount || payment.Tenant is null
+        var account = payment.PlatformAccount || payment.Tenant is null
             ? null
-            : (await accounts.GetByTenantAsync(payment.Tenant.Value, cancellationToken))?.FeeSchedule;
+            : await accounts.GetByTenantAsync(payment.Tenant.Value, cancellationToken);
 
-        schedule ??= options.Value.DefaultFeeFor(payment.Provider);
+        var schedule = account?.FeeSchedule
+            ?? (await terms.FindAsync(payment.Provider, account?.Country, captured.Currency, cancellationToken))?.CollectFees;
 
         if (schedule is null)
         {

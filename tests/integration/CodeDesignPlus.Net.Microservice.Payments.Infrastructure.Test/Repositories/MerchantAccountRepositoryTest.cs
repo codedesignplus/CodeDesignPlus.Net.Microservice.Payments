@@ -44,7 +44,7 @@ public class MerchantAccountRepositoryTest
         // Arrange
         var tenant = Guid.NewGuid();
 
-        Task<bool> Create() => repository.UpdateWithRetryAsync(async () => await repository.GetByTenantAsync(tenant, CancellationToken.None) ?? MerchantAccountAggregate.CreatePending(tenant, "CO", "Wompi", Guid.NewGuid()), account =>
+        Task<bool> Create() => repository.UpdateWithRetryAsync(async () => await repository.GetByTenantAsync(tenant, CancellationToken.None) ?? MerchantAccountAggregate.CreatePending(tenant, "CO", Guid.NewGuid()), account =>
         {
             if (account.Version > 0)
             {
@@ -66,8 +66,8 @@ public class MerchantAccountRepositoryTest
     {
         // Arrange
         var tenant = Guid.NewGuid();
-        var account = MerchantAccountAggregate.CreatePending(tenant, "CO", "Wompi", Guid.NewGuid());
-        account.Connect(new MerchantConnection(MerchantAccountEnvironment.Sandbox, "pub_test_tenant", "Comercio SAS", new SealedSecrets("vault:v1:prv", "vault:v1:evt", "vault:v1:int", "vault:v1:pid", "vault:v1:api"), "1111", "2222", "3333", "wompi-account-1", "4444"), Guid.NewGuid());
+        var account = Connected(tenant);
+        account.ConnectPayouts(new PayoutsConnection(StoredCredentials.Create(null, new Dictionary<string, string> { ["payoutsApiKey"] = "vault:v1:api" }, new Dictionary<string, string> { ["payoutsApiKey"] = "4444" }), new PayoutsSourceAccount("WOMPI_ACCOUNT", "WOMPI", null, null)), Guid.NewGuid());
 
         await repository.UpdateWithRetryAsync(() => Task.FromResult(account), _ => true, CancellationToken.None);
 
@@ -75,6 +75,31 @@ public class MerchantAccountRepositoryTest
         var stored = await repository.GetByTenantAsync(tenant, CancellationToken.None);
 
         // Assert
-        Assert.Equal((MerchantAccountStatus.Active, (MerchantAccountEnvironment?)MerchantAccountEnvironment.Sandbox, "1111", true, 1L, "vault:v1:api"), (stored!.Status, stored.Environment, stored.PrivateKeyHint, stored.PayoutsEnabled, stored.Version, stored.Secrets!.PayoutsApiKey));
+        Assert.Equal((MerchantAccountStatus.Active, (MerchantAccountEnvironment?)MerchantAccountEnvironment.Sandbox, "Wompi", "1111", "pub_test_tenant", true, "vault:v1:api", "WOMPI_ACCOUNT"), (stored!.Status, stored.Environment, stored.Provider, stored.CollectCredentials!.Hints["privateKey"], stored.CollectCredentials.Values["publicKey"], stored.PayoutsEnabled, stored.PayoutsCredentials!.Sealed["payoutsApiKey"], stored.PayoutsSourceAccount!.Id));
+    }
+
+    [Fact]
+    public async Task AnyConnectedToAsync_AccountConnectedToTheGatewayInTheCountry_IsTrue()
+    {
+        // Arrange
+        var account = Connected(Guid.NewGuid());
+
+        await repository.UpdateWithRetryAsync(() => Task.FromResult(account), _ => true, CancellationToken.None);
+
+        // Act
+        var inUse = (await repository.AnyConnectedToAsync("Wompi", "CO", CancellationToken.None), await repository.AnyConnectedToAsync("Wompi", "MX", CancellationToken.None));
+
+        // Assert
+        Assert.Equal((true, false), inUse);
+    }
+
+    private static MerchantAccountAggregate Connected(Guid tenant)
+    {
+        var account = MerchantAccountAggregate.CreatePending(tenant, "CO", Guid.NewGuid());
+        var credentials = StoredCredentials.Create(new Dictionary<string, string> { ["publicKey"] = "pub_test_tenant" }, new Dictionary<string, string> { ["privateKey"] = "vault:v1:prv" }, new Dictionary<string, string> { ["privateKey"] = "1111" });
+
+        account.Connect(new MerchantConnection("Wompi", MerchantAccountEnvironment.Sandbox, "Comercio SAS", credentials), Guid.NewGuid());
+
+        return account;
     }
 }

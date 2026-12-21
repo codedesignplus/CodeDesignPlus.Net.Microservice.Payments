@@ -47,13 +47,13 @@ public class MerchantCredentialsResolverTest
         // Arrange
         var account = TestData.ActiveAccount();
         repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(account);
-        cipher.Setup(x => x.OpenAsync(TestData.Tenant, account.Secrets!, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
+        cipher.Setup(x => x.OpenAsync(TestData.Tenant, It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
 
         // Act
         var credentials = await Resolver().ForNewPaymentAsync(TestData.Tenant, false, CancellationToken.None);
 
         // Assert
-        Assert.Equal(("Wompi", "pub_test_tenant", "prv_test_tenant"), (credentials.Provider, credentials.PublicKey, credentials.Secrets.PrivateKey));
+        Assert.Equal(("Wompi", "pub_test_tenant", "prv_test_tenant"), (credentials.Provider, credentials.Values.Find("publicKey"), credentials.Values.Find("privateKey")));
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class MerchantCredentialsResolverTest
         await Resolver().ForNewPaymentAsync(TestData.Tenant, false, CancellationToken.None);
 
         // Assert
-        cipher.Verify(x => x.OpenAsync(It.IsAny<Guid>(), It.IsAny<CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects.SealedSecrets>(), It.IsAny<CancellationToken>()), Times.Never);
+        cipher.Verify(x => x.OpenAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -132,22 +132,22 @@ public class MerchantCredentialsResolverTest
         // Arrange
         var account = TestData.ActiveAccount();
         repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(account);
-        cipher.Setup(x => x.OpenAsync(TestData.Tenant, account.Secrets!, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
+        cipher.Setup(x => x.OpenAsync(TestData.Tenant, It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
 
         // Act
         await Resolver().ForNewPaymentAsync(TestData.Tenant, false, CancellationToken.None);
 
         // Assert
-        cache.Verify(x => x.Set(account.Id, account.Version, It.IsAny<MerchantSecrets>()), Times.Once);
+        cache.Verify(x => x.Set(account.Id, account.Version, It.IsAny<CredentialValues>()), Times.Once);
     }
 
     [Fact]
-    public async Task ForNewPaymentAsync_LiveAccountWhileTheConfigurationSaysSandbox_ActsInProduction()
+    public async Task ForNewPaymentAsync_LiveAccount_ActsInProduction()
     {
         // Arrange
         var account = TestData.ActiveAccount(environment: CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Production);
         repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(account);
-        cipher.Setup(x => x.OpenAsync(TestData.Tenant, account.Secrets!, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
+        cipher.Setup(x => x.OpenAsync(TestData.Tenant, It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
 
         // Act
         var credentials = await Resolver().ForNewPaymentAsync(TestData.Tenant, false, CancellationToken.None);
@@ -157,20 +157,21 @@ public class MerchantCredentialsResolverTest
     }
 
     [Fact]
-    public async Task ForNewPaymentAsync_AccountStoredWithoutEnvironment_ActsInTheConfiguredOne()
+    public async Task ForAccountAsync_ConnectedPayouts_OpensEverySecretInOneBatch()
     {
         // Arrange
-        var account = TestData.AccountStoredWithoutEnvironment();
-        repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(account);
-        cipher.Setup(x => x.OpenAsync(TestData.Tenant, account.Secrets!, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
+        var account = TestData.ActiveAccount(payoutsSourceAccountId: "WOMPI_ACCOUNT");
+        IReadOnlyDictionary<string, string>? asked = null;
+        cipher.Setup(x => x.OpenAsync(TestData.Tenant, It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, IReadOnlyDictionary<string, string> ciphertexts, CancellationToken _) => asked = ciphertexts)
+            .ReturnsAsync(TestData.Secrets());
 
         // Act
-        var credentials = await Resolver(CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Production).ForNewPaymentAsync(TestData.Tenant, false, CancellationToken.None);
+        var credentials = await Resolver().ForAccountAsync(account, CancellationToken.None);
 
         // Assert
-        Assert.Equal(CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Production, credentials.Environment);
+        Assert.Equal((6, "WOMPI_ACCOUNT"), (asked!.Count, credentials!.PayoutsSourceAccountId));
     }
 
-    private MerchantCredentialsResolver Resolver(CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment configured = CodeDesignPlus.Net.Microservice.Payments.Domain.Enums.MerchantAccountEnvironment.Sandbox)
-        => new(repository.Object, cipher.Object, cache.Object, platform.Object, Microsoft.Extensions.Options.Options.Create(new CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options.PaymentProvidersOptions { Environment = configured }));
+    private MerchantCredentialsResolver Resolver() => new(repository.Object, cipher.Object, cache.Object, platform.Object);
 }

@@ -1,6 +1,4 @@
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
 
@@ -29,7 +27,7 @@ public interface IMerchantCredentialsResolver
 
     /// <summary>
     /// The credentials of a tenant's account, to ask the provider about the account itself (its settlements, Kappali
-    /// pendings/755).
+    /// pendings/755) or to trust the events of its payouts.
     /// </summary>
     /// <param name="account">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -41,7 +39,7 @@ public interface IMerchantCredentialsResolver
 /// Resolves the merchant account of an operation: the platform's, from the configuration, or the tenant's, whose
 /// secrets are decrypted by the Vault in one batch and kept in this process's memory for a short while.
 /// </summary>
-public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPlatformMerchantAccount platformAccount, IOptions<PaymentProvidersOptions> options) : IMerchantCredentialsResolver
+public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPlatformMerchantAccount platformAccount) : IMerchantCredentialsResolver
 {
     /// <inheritdoc/>
     public async Task<MerchantCredentials> ForNewPaymentAsync(Guid tenant, bool platformAccount, CancellationToken cancellationToken)
@@ -100,7 +98,7 @@ public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repos
 
     private async Task<MerchantCredentials?> ReadAsync(MerchantAccountAggregate account, CancellationToken cancellationToken)
     {
-        if (account.Secrets is null || options.Value.EnvironmentOf(account) is not { } environment || string.IsNullOrEmpty(account.Provider) || string.IsNullOrEmpty(account.PublicKey))
+        if (account.CollectCredentials is null || account.Environment is not { } environment || string.IsNullOrEmpty(account.Provider))
         {
             return null;
         }
@@ -109,11 +107,28 @@ public sealed class MerchantCredentialsResolver(IMerchantAccountRepository repos
 
         if (secrets is null)
         {
-            secrets = await cipher.OpenAsync(account.Tenant, account.Secrets, cancellationToken);
+            // Every secret of the account in one batch: collection and payouts.
+            var ciphertexts = new Dictionary<string, string>(account.CollectCredentials.Sealed ?? [], StringComparer.Ordinal);
+
+            foreach (var (key, ciphertext) in account.PayoutsCredentials?.Sealed ?? [])
+            {
+                ciphertexts[key] = ciphertext;
+            }
+
+            secrets = await cipher.OpenAsync(account.Tenant, ciphertexts, cancellationToken);
 
             cache.Set(account.Id, account.Version, secrets);
         }
 
-        return new MerchantCredentials(account.Provider, environment, account.PublicKey, secrets, account.PayoutsSourceAccountId) { PendingRejections = account.ConsecutiveRejections, MinimumAmount = account.MinimumAmount };
+        var values = new CredentialValues(account.CollectCredentials.Values)
+            .With(new CredentialValues(account.PayoutsCredentials?.Values))
+            .With(secrets);
+
+        return new MerchantCredentials(account.Provider, environment, values, account.PayoutsSourceAccount?.Id)
+        {
+            PendingRejections = account.ConsecutiveRejections,
+            Country = account.Country,
+            MinimumAmount = account.MinimumAmount
+        };
     }
 }

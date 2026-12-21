@@ -1,8 +1,6 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ValidateMerchantAccount;
 
@@ -20,7 +18,7 @@ public record ValidateMerchantAccountCommand : ICommand<MerchantAccountDto>;
 /// really stored. A provider or a Vault that does not answer leaves the account as it was and the error asks to retry:
 /// not answering is not rejecting.
 /// </remarks>
-public class ValidateMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPaymentProviderFactory providers, IUserContext user, IPubSub pubsub, IOptions<PaymentProvidersOptions> options) : ICommandHandler<ValidateMerchantAccountCommand, MerchantAccountDto>
+public class ValidateMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantSecretCipher cipher, IMerchantSecretsCache cache, IPaymentProviderFactory providers, IUserContext user, IPubSub pubsub, IMerchantAccountViews views) : ICommandHandler<ValidateMerchantAccountCommand, MerchantAccountDto>
 {
     public async ValueTask<MerchantAccountDto> Handle(ValidateMerchantAccountCommand request, CancellationToken cancellationToken)
     {
@@ -31,11 +29,15 @@ public class ValidateMerchantAccountCommandHandler(IMerchantAccountRepository re
 
         var current = await repository.GetByTenantAsync(tenant, cancellationToken);
 
-        ApplicationGuard.IsTrue(current is null || current.Status is not (MerchantAccountStatus.Active or MerchantAccountStatus.Invalid) || current.Secrets is null, Domain.Errors.MerchantAccountIsNotConnected);
+        ApplicationGuard.IsTrue(current is null || current.Status is not (MerchantAccountStatus.Active or MerchantAccountStatus.Invalid) || current.CollectCredentials is null, Domain.Errors.MerchantAccountIsNotConnected);
 
-        var secrets = await cipher.OpenAsync(tenant, current!.Secrets!, cancellationToken);
+        var collect = current!.CollectCredentials!;
 
-        var validation = await providers.GetCredentials(current.Provider!).ValidateAsync(current.PublicKey!, secrets, cancellationToken);
+        var secrets = await cipher.OpenAsync(tenant, collect.Sealed ?? [], cancellationToken);
+
+        var credentials = new CredentialValues(collect.Values ?? []).With(secrets);
+
+        var validation = await providers.GetCredentials(current.Provider!).ValidateAsync(credentials, cancellationToken);
 
         var works = validation.IsValid;
         var reason = validation.Reason ?? Errors.MerchantKeysWereRejected;
@@ -62,6 +64,6 @@ public class ValidateMerchantAccountCommandHandler(IMerchantAccountRepository re
 
         await pubsub.PublishAsync(saved.GetAndClearEvents(), cancellationToken);
 
-        return MerchantAccountDto.From(saved, options.Value);
+        return await views.ViewAsync(saved, cancellationToken);
     }
 }

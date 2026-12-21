@@ -174,12 +174,18 @@
     "367": "Le tarif général du prestataire est obligatoire.",
     "368": "Chaque tarif par moyen de paiement a besoin de son moyen de paiement.",
     "369": "L'identifiant du remboursement est obligatoire.",
-    "370": "Seul un paiement approuvé peut être remboursé."
-,
+    "370": "Seul un paiement approuvé peut être remboursé.",
     "373": "Le minimum pour payer en ligne ne peut pas être inférieur au minimum accepté par la passerelle.",
     "374": "Le minimum pour payer en ligne doit être supérieur à zéro.",
     "375": "Le fournisseur du virement est obligatoire.",
     "376": "L'identifiant du virement chez le fournisseur est obligatoire.",
-    "377": "Un virement n'est enregistré qu'avec au moins un paiement de ce service."
+    "377": "Un virement n'est enregistré qu'avec au moins un paiement de ce service.",
+    "381": "La passerelle d'un compte connecté ne change pas en remplaçant ses clés : déconnectez-le et connectez-le à l'autre passerelle.",
+    "382": "Choisissez le compte de la passerelle d'où partent les paiements aux tiers.",
+    "383": "Le compte d'encaissement n'a pas les paiements aux tiers connectés.",
+    "384": "L'identifiant de la passerelle dans le catalogue est obligatoire.",
+    "385": "Les minimums de la passerelle doivent être supérieurs à zéro.",
+    "386": "Tous les montants de la passerelle dans le catalogue doivent être dans la devise de son pays.",
+    "387": "Le lien des instructions doit être une adresse https complète."
   }
 }

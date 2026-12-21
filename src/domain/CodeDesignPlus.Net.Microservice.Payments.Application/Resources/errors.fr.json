@@ -50,10 +50,23 @@
     "357": "La passerelle n'accepte pas la clé privée.",
     "358": "Le secret des événements ne vérifie pas les événements de la passerelle.",
     "359": "Le secret des événements ou celui d'intégrité ne vient pas de la passerelle ou appartient à un autre environnement : les quatre clés doivent être toutes de test ou toutes de production.",
-    "371": "La copropriété n'a pas encore de compte d'encaissement."
-,
+    "371": "La copropriété n'a pas encore de compte d'encaissement.",
     "372": "Le montant est inférieur au minimum que la passerelle accepte en ligne.",
     "379": "Le bénéficiaire n'a pas de compte enregistré pour recevoir des versements.",
-    "380": "La commission absorbe tout le montant : il ne resterait rien pour le bénéficiaire."
+    "380": "La commission absorbe tout le montant : il ne resterait rien pour le bénéficiaire.",
+    "388": "La passerelle {0} n'est pas proposée dans le pays de cette organisation.",
+    "389": "Cette passerelle n'a pas ce groupe d'identifiants.",
+    "390": "La passerelle ne demande pas l'identifiant « {0} ».",
+    "391": "Saisissez {0}.",
+    "392": "{0} n'a pas le format de la passerelle : vérifiez que vous l'avez copié en entier et au bon endroit.",
+    "393": "Les identifiants sont d'environnements différents : ils doivent être tous de test ou tous de production.",
+    "394": "La passerelle {0} est déjà dans le catalogue de {1} avec la devise {2}.",
+    "395": "Nous n'avons pas trouvé cette passerelle dans le catalogue.",
+    "396": "Des organisations de ce pays ont leur compte d'encaissement connecté à cette passerelle : marquez-la comme non proposée au lieu de la supprimer.",
+    "397": "Les identifiants des paiements aux tiers sont d'un autre environnement que le compte d'encaissement : utilisez ceux de test avec un compte de test et ceux de production avec un compte de production.",
+    "398": "La passerelle a refusé les identifiants des paiements aux tiers : vérifiez que vous les avez copiés en entier et du bon commerçant.",
+    "399": "La passerelle n'a pas ce compte d'origine pour les paiements aux tiers : choisissez-en un parmi ceux qu'elle liste.",
+    "400": "Connectez d'abord le compte d'encaissement à une passerelle : le minimum ne peut pas être inférieur à celui de la passerelle.",
+    "401": "La passerelle {0} ne fait pas de paiements aux tiers : laissez vides le tarif et le minimum des paiements aux tiers."
   }
 }

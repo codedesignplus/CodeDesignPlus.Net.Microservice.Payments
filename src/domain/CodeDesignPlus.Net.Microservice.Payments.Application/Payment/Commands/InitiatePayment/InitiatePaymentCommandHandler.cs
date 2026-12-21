@@ -1,3 +1,4 @@
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Gateways;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
@@ -14,7 +15,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.
 /// The provider is the one of the account, not one the caller picks: the tenant's account was routed by its country
 /// when it was created, and the platform's account is configured. A caller that names a provider only confirms it.
 /// </remarks>
-public class InitiatePaymentCommandHandler(IPaymentRepository repository, IUserContext user, IPubSub pubsub, IMerchantCredentialsResolver credentialsResolver, IPaymentProviderFactory providers, IOptions<PaymentProvidersOptions> options)
+public class InitiatePaymentCommandHandler(IPaymentRepository repository, IUserContext user, IPubSub pubsub, IMerchantCredentialsResolver credentialsResolver, IPaymentProviderFactory providers, IPaymentGatewayTerms terms, IOptions<PaymentProvidersOptions> options)
     : ICommandHandler<InitiatePaymentCommand, InitiatePaymentResponseDto>
 {
     public async ValueTask<InitiatePaymentResponseDto> Handle(InitiatePaymentCommand request, CancellationToken cancellationToken)
@@ -38,8 +39,11 @@ public class InitiatePaymentCommandHandler(IPaymentRepository repository, IUserC
 
         // Below the provider's minimum its page refuses the payment before creating a transaction, and the payment would wait
         // for an answer that never comes (pendings/665). Refused here, before anything is stored.
-        // The tenant may have raised it on its collection account (pendings/660); the platform's account only has the provider's.
-        var minimum = options.Value.EffectiveMinimumFor(collect.Code, request.Total.Currency, credentials.MinimumAmount);
+        // The gateway's minimum is the one of the catalog of the tenant's country (pendings/792); the tenant may have raised it
+        // on its collection account (pendings/660); the platform's account only has the gateway's.
+        var gatewayMinimum = (await terms.FindAsync(collect.Code, credentials.Country, request.Total.Currency, cancellationToken))?.MinimumCollectAmount;
+
+        var minimum = PaymentGatewayTerms.EffectiveMinimum(gatewayMinimum, credentials.MinimumAmount, request.Total.Currency);
 
         ApplicationGuard.IsTrue(minimum is not null && request.Total.Value < minimum.Amount, Errors.PaymentBelowProviderMinimum);
 

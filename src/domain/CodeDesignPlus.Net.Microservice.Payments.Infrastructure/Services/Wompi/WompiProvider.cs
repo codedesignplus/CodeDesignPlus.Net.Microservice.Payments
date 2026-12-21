@@ -3,6 +3,9 @@ using CodeDesignPlus.Net.Exceptions.Guards;
 using CodeDesignPlus.Net.gRpc.Clients.Abstractions;
 using CodeDesignPlus.Net.gRpc.Clients.Services.Currencies;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Wompi.Models;
+using CodeDesignPlus.Net.Exceptions;
+using CodeDesignPlus.Net.Exceptions.Extensions;
+using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Gateways;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 using Microsoft.AspNetCore.WebUtilities;
 using AppErrors = CodeDesignPlus.Net.Microservice.Payments.Application.Errors;
@@ -18,7 +21,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Wompi
 /// money in the minor unit that ms-locations declares for the currency. Every amount crosses that boundary here and
 /// nowhere else.
 /// </remarks>
-public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrpc, IOptions<WompiOptions> options, ILogger<WompiProvider> logger) : ICollectProvider, IMerchantCredentialsProvider, IPayoutProvider, IRefundProvider, ISettlementProvider
+public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrpc, IOptions<WompiOptions> options, ILogger<WompiProvider> logger) : IPaymentGateway, ICollectProvider, IMerchantCredentialsProvider, IPayoutProvider, IRefundProvider, ISettlementProvider
 {
     /// <summary>
     /// The code this provider is routed and stored with.
@@ -30,8 +33,43 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     /// </summary>
     private const int CentsDigits = 2;
 
+    /// <summary>
+    /// The id Wompi gives the Wompi Cuenta among the accounts payouts can leave from: where the collected money is, so
+    /// it is the one suggested.
+    /// </summary>
+    public const string WompiAccountId = "WOMPI_ACCOUNT";
+
+    /// <summary>
+    /// Longest value accepted for a credential: Wompi's are well under it.
+    /// </summary>
+    private const int CredentialMaxLength = 256;
+
+    /// <summary>
+    /// What Wompi asks for (docs/wompi/ambientes-y-llaves.md and pagos-a-terceros/ambientes-y-llaves-pagos-a-terceros.md):
+    /// the four collection keys tell their environment by their prefix; the payouts ones have no format, only the API of
+    /// an environment answering to them tells it.
+    /// </summary>
+    private static readonly PaymentGatewayDeclaration GatewayDeclaration = new(ProviderCode,
+    [
+        new GatewayCredential(WompiCredentialKeys.PublicKey, GatewayCredentialGroup.Collect, false, true, "pub_test_", "pub_prod_", null, CredentialMaxLength),
+        new GatewayCredential(WompiCredentialKeys.PrivateKey, GatewayCredentialGroup.Collect, true, true, "prv_test_", "prv_prod_", null, CredentialMaxLength),
+        new GatewayCredential(WompiCredentialKeys.EventsSecret, GatewayCredentialGroup.Collect, true, true, "test_events_", "prod_events_", null, CredentialMaxLength),
+        new GatewayCredential(WompiCredentialKeys.IntegritySecret, GatewayCredentialGroup.Collect, true, true, "test_integrity_", "prod_integrity_", null, CredentialMaxLength),
+        new GatewayCredential(WompiCredentialKeys.PayoutsUserPrincipalId, GatewayCredentialGroup.Payouts, true, false, null, null, null, CredentialMaxLength),
+        new GatewayCredential(WompiCredentialKeys.PayoutsApiKey, GatewayCredentialGroup.Payouts, true, false, null, null, null, CredentialMaxLength),
+        new GatewayCredential(WompiCredentialKeys.PayoutsEventsSecret, GatewayCredentialGroup.Payouts, true, false, null, null, null, CredentialMaxLength)
+    ]);
+
+    private static readonly Lazy<GatewayTextsResource> Texts = new(() => GatewayTextsResource.Load(ProviderCode));
+
     /// <inheritdoc/>
     public string Code => ProviderCode;
+
+    /// <inheritdoc/>
+    public PaymentGatewayDeclaration Declaration => GatewayDeclaration;
+
+    /// <inheritdoc/>
+    public GatewayTexts TextsIn(string? language) => Texts.Value.In(language);
 
     /// <inheritdoc/>
     public async Task<CheckoutSession> CreateCheckoutAsync(PaymentAggregate payment, MerchantCredentials credentials, Uri returnUrl, Instant expiresAt, CancellationToken cancellationToken)
@@ -48,11 +86,11 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
 
         var parameters = new Dictionary<string, string?>
         {
-            ["public-key"] = credentials.PublicKey,
+            ["public-key"] = Require(credentials, WompiCredentialKeys.PublicKey),
             ["currency"] = currency,
             ["amount-in-cents"] = amountInCents.ToString(CultureInfo.InvariantCulture),
             ["reference"] = reference,
-            ["signature:integrity"] = WompiKeys.IntegritySignature(reference, amountInCents, currency, expirationTime, credentials.Secrets.IntegritySecret),
+            ["signature:integrity"] = WompiKeys.IntegritySignature(reference, amountInCents, currency, expirationTime, Require(credentials, WompiCredentialKeys.IntegritySecret)),
             ["redirect-url"] = returnUrl.ToString(),
             ["expiration-time"] = expirationTime
         };
@@ -128,7 +166,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     {
         ArgumentNullException.ThrowIfNull(credentials);
 
-        return WompiKeys.IsAuthenticEvent(body, credentials.Secrets.EventsSecret);
+        return WompiKeys.IsAuthenticEvent(body, credentials.Values.Find(WompiCredentialKeys.EventsSecret) ?? string.Empty);
     }
 
     /// <inheritdoc/>
@@ -137,7 +175,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
         ArgumentNullException.ThrowIfNull(payment);
         ArgumentNullException.ThrowIfNull(credentials);
 
-        var transactions = await client.GetTransactionsByReferenceAsync(credentials.Secrets.PrivateKey, payment.Id.ToString(), cancellationToken);
+        var transactions = await client.GetTransactionsByReferenceAsync(Require(credentials, WompiCredentialKeys.PrivateKey), payment.Id.ToString(), cancellationToken);
 
         // A payer who is declined can try again on the same page, and each attempt is a transaction with the same
         // reference: an approved one wins, otherwise the latest one tells how it stands.
@@ -150,9 +188,14 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     }
 
     /// <inheritdoc/>
-    public async Task<MerchantValidation> ValidateAsync(string publicKey, MerchantSecrets secrets, CancellationToken cancellationToken)
+    public async Task<MerchantValidation> ValidateAsync(CredentialValues credentials, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(secrets);
+        ArgumentNullException.ThrowIfNull(credentials);
+
+        var publicKey = credentials.Find(WompiCredentialKeys.PublicKey) ?? string.Empty;
+        var privateKey = credentials.Find(WompiCredentialKeys.PrivateKey) ?? string.Empty;
+        var eventsSecret = credentials.Find(WompiCredentialKeys.EventsSecret);
+        var integritySecret = credentials.Find(WompiCredentialKeys.IntegritySecret);
 
         var environment = WompiKeys.EnvironmentOf(publicKey);
 
@@ -161,14 +204,14 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
             return new MerchantValidation(false, null, null, AppErrors.MerchantPublicKeyIsNotFromProvider);
         }
 
-        if (WompiKeys.EnvironmentOf(secrets.PrivateKey) != environment || !secrets.PrivateKey.StartsWith("prv_", StringComparison.Ordinal))
+        if (WompiKeys.EnvironmentOf(privateKey) != environment || !privateKey.StartsWith("prv_", StringComparison.Ordinal))
         {
             return new MerchantValidation(false, environment, null, AppErrors.MerchantPrivateKeyDoesNotMatchPublicKey);
         }
 
         // The four keys of a merchant are of one environment (pendings/660): a live public key with a test events secret
         // would charge for real and then reject every event Wompi signs.
-        if (WompiKeys.EnvironmentOfSecret(secrets.EventsSecret) != environment || WompiKeys.EnvironmentOfSecret(secrets.IntegritySecret) != environment)
+        if (WompiKeys.EnvironmentOfSecret(eventsSecret) != environment || WompiKeys.EnvironmentOfSecret(integritySecret) != environment)
         {
             return new MerchantValidation(false, environment, null, AppErrors.MerchantSecretsEnvironmentMismatch);
         }
@@ -185,7 +228,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
             return new MerchantValidation(false, environment, merchant.Name, AppErrors.MerchantIsInactive);
         }
 
-        var accepted = await client.IsPrivateKeyAcceptedAsync(secrets.PrivateKey, cancellationToken);
+        var accepted = await client.IsPrivateKeyAcceptedAsync(privateKey, cancellationToken);
 
         if (!accepted)
         {
@@ -237,6 +280,69 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// The payouts credentials have no prefix: they are asked in the environment of the collection account and, when it
+    /// rejects them, in the other one, only to tell the tenant that it pasted the ones of the other environment.
+    /// </remarks>
+    public async Task<IReadOnlyList<PayoutSourceAccountOption>> GetSourceAccountsAsync(MerchantAccountEnvironment environment, CredentialValues credentials, string currency, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+
+        var accounts = await client.GetPayoutAccountsAsync(environment, credentials, cancellationToken);
+
+        if (accounts is null)
+        {
+            var other = environment == MerchantAccountEnvironment.Production ? MerchantAccountEnvironment.Sandbox : MerchantAccountEnvironment.Production;
+
+            var elsewhere = await client.GetPayoutAccountsAsync(other, credentials, cancellationToken);
+
+            Throw(elsewhere is null ? AppErrors.PayoutsCredentialsWereRejected : AppErrors.PayoutsCredentialsAreFromOtherEnvironment);
+        }
+
+        var options = new List<PayoutSourceAccountOption>();
+
+        foreach (var account in accounts!.Where(x => !string.IsNullOrWhiteSpace(x.Id)))
+        {
+            var balance = account.BalanceInCents is { } cents ? await FromCentsAsync(cents, currency, cancellationToken) : null;
+
+            options.Add(new PayoutSourceAccountOption(account.Id!, account.AccountType, account.Bank?.Name, account.Number, account.Status, balance, string.Equals(account.Id, WompiAccountId, StringComparison.Ordinal)));
+        }
+
+        return options;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// <c>payout.updated</c> names the batch and the reference this service gave it (the id of the payout);
+    /// <c>transaction.updated</c> names the transaction and its batch (<c>payoutId</c>). Anything else is not a payouts event.
+    /// </remarks>
+    public Task<ProviderPayoutNotification?> ReadPayoutNotificationAsync(string body, CancellationToken cancellationToken)
+    {
+        var root = WompiKeys.Parse(body);
+
+        var name = root?.Value<string>("event");
+
+        ProviderPayoutNotification? notification = name switch
+        {
+            "payout.updated" when root!.SelectToken("data.payout") is { } payout => new ProviderPayoutNotification(name, payout.Value<string>("reference"), payout.Value<string>("id"), null, payout.Value<string>("status")),
+            "transaction.updated" when root!.SelectToken("data.transaction") is { } transaction && transaction["payoutId"] is not null => new ProviderPayoutNotification(name, transaction.Value<string>("reference"), transaction.Value<string>("payoutId"), transaction.Value<string>("id"), transaction.Value<string>("status")),
+            _ => null
+        };
+
+        return Task.FromResult(notification);
+    }
+
+    /// <inheritdoc/>
+    public bool IsAuthenticPayoutEvent(string body, string? checksumHeader, MerchantCredentials credentials)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+
+        var secret = credentials.Values.Find(WompiCredentialKeys.PayoutsEventsSecret);
+
+        return secret is not null && WompiKeys.IsAuthenticEvent(body, secret, checksumHeader);
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<PayoutBank>> GetBanksAsync(MerchantCredentials credentials, CancellationToken cancellationToken)
     {
         var banks = await client.GetBanksAsync(credentials, cancellationToken);
@@ -254,7 +360,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     {
         ArgumentNullException.ThrowIfNull(credentials);
 
-        var disbursements = await client.GetDisbursementsAsync(credentials.Secrets.PrivateKey, UtcDay(from), UtcDay(until), cancellationToken);
+        var disbursements = await client.GetDisbursementsAsync(Require(credentials, WompiCredentialKeys.PrivateKey), UtcDay(from), UtcDay(until), cancellationToken);
 
         var settlements = new List<ProviderSettlement>();
 
@@ -290,7 +396,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
         var from = settlement.CreatedAt.Minus(Duration.FromTimeSpan(options.Value.SettlementTransactionsLookback));
         var until = settlement.CreatedAt.Plus(Duration.FromDays(1));
 
-        var transactions = (await client.GetTransactionsAsync(credentials.Secrets.PrivateKey, UtcDay(from), UtcDay(until), cancellationToken))
+        var transactions = (await client.GetTransactionsAsync(Require(credentials, WompiCredentialKeys.PrivateKey), UtcDay(from), UtcDay(until), cancellationToken))
             .Where(x => x.Disbursement is not null && x.Disbursement.Id.ToString(CultureInfo.InvariantCulture) == settlement.Id && !string.IsNullOrWhiteSpace(x.Id))
             .ToList();
 
@@ -319,7 +425,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     {
         ArgumentNullException.ThrowIfNull(credentials);
 
-        var transaction = await client.GetTransactionAsync(credentials.Secrets.PrivateKey, transactionId, cancellationToken);
+        var transaction = await client.GetTransactionAsync(Require(credentials, WompiCredentialKeys.PrivateKey), transactionId, cancellationToken);
 
         InfrastructureGuard.IsTrue(transaction.Entries is null || transaction.Entries.Count == 0 || string.IsNullOrWhiteSpace(transaction.Currency), Errors.SettlementBreakdownIsMissing);
 
@@ -345,6 +451,17 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
 
         return new ProviderTransactionBreakdown(converted[0], converted[1], converted[2], converted[3]);
     }
+
+    private static string Require(MerchantCredentials credentials, string key)
+    {
+        var value = credentials.Values.Find(key);
+
+        InfrastructureGuard.IsNullOrEmpty(value!, Errors.PaymentProviderKeyIsNotRecognized);
+
+        return value!;
+    }
+
+    private static void Throw(Error error) => throw new CodeDesignPlusException(Layer.Application, error.GetCode(), error.GetMessage());
 
     /// <summary>
     /// The day of an instant for the date filters of the Wompi API (<c>from_date</c>, <c>until_date</c>), which take a day

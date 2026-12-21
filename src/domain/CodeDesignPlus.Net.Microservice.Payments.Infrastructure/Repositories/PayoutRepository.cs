@@ -17,4 +17,13 @@ public class PayoutRepository(IServiceProvider serviceProvider, IOptions<MongoOp
             return false;
         }
     }
+
+    /// <inheritdoc/>
+    public async Task<PayoutAggregate?> FindByProviderBatchIdAsync(string provider, string batchId, CancellationToken cancellationToken)
+    {
+        var filter = Builders<PayoutAggregate>.Filter.Eq(x => x.Provider, provider)
+            & Builders<PayoutAggregate>.Filter.Eq(x => x.ProviderBatchId, batchId);
+
+        return await GetCollection<PayoutAggregate>().Find(filter).FirstOrDefaultAsync(cancellationToken);
+    }
 }

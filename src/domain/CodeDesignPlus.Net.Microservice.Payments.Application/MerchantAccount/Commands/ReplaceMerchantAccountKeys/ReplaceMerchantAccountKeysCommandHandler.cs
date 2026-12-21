@@ -1,18 +1,16 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ReplaceMerchantAccountKeys;
 
 /// <summary>
-/// Replaces the keys of the connected collection account of the tenant in session.
+/// Replaces the collection credentials of the connected collection account of the tenant in session.
 /// </summary>
 /// <remarks>
-/// The new keys are validated before they replace the old ones in the Vault, so wrong keys leave the working ones in
-/// place.
+/// The new credentials are validated before they replace the old ones in the Vault, so wrong ones leave the working ones
+/// in place.
 /// </remarks>
-public class ReplaceMerchantAccountKeysCommandHandler(IMerchantAccountRepository repository, IMerchantAccountConnector connector, IUserContext user, IPubSub pubsub, IMerchantSecretsCache cache, IOptions<PaymentProvidersOptions> options) : ICommandHandler<ReplaceMerchantAccountKeysCommand, MerchantAccountDto>
+public class ReplaceMerchantAccountKeysCommandHandler(IMerchantAccountRepository repository, IMerchantAccountConnector connector, IMerchantAccountViews views, IUserContext user, IPubSub pubsub, IMerchantSecretsCache cache) : ICommandHandler<ReplaceMerchantAccountKeysCommand, MerchantAccountDto>
 {
     public async ValueTask<MerchantAccountDto> Handle(ReplaceMerchantAccountKeysCommand request, CancellationToken cancellationToken)
     {
@@ -25,7 +23,7 @@ public class ReplaceMerchantAccountKeysCommandHandler(IMerchantAccountRepository
 
         ApplicationGuard.IsTrue(current is null || current.Status is not (MerchantAccountStatus.Active or MerchantAccountStatus.Invalid), Domain.Errors.MerchantAccountIsNotConnected);
 
-        var connection = await connector.ValidateAndStoreAsync(current!, request.ToKeys(), cancellationToken);
+        var connection = await connector.ValidateCollectAsync(current!, current!.Provider!, request.Credentials, cancellationToken);
 
         MerchantAccountAggregate saved = null!;
 
@@ -42,6 +40,6 @@ public class ReplaceMerchantAccountKeysCommandHandler(IMerchantAccountRepository
 
         await pubsub.PublishAsync(saved.GetAndClearEvents(), cancellationToken);
 
-        return MerchantAccountDto.From(saved, options.Value);
+        return await views.ViewAsync(saved, cancellationToken);
     }
 }

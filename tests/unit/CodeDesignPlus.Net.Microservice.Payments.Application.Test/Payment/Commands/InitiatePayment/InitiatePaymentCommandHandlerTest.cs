@@ -1,10 +1,12 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Gateways;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.InitiatePayment;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Enums;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
+using CodeDesignPlus.Net.ValueObjects.Financial;
 using CodeDesignPlus.Net.ValueObjects.User;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -129,15 +131,22 @@ public class InitiatePaymentCommandHandlerTest
 
     private InitiatePaymentCommandHandler Handler(long? wompiMinimumCop = null)
     {
-        var minimums = wompiMinimumCop is { } minimum ? new Dictionary<string, Dictionary<string, long>> { ["Wompi"] = new() { ["COP"] = minimum } } : [];
-        var options = Options.Create(new PaymentProvidersOptions { DefaultReturnUrl = DefaultReturnUrl, EventsUrl = new Uri("https://www.example.com/notify/wompi"), MinimumAmounts = minimums });
+        var terms = wompiMinimumCop is { } minimum ? TestData.Terms(TestData.WompiColombia(minimum)) : TestData.NoTerms();
 
-        return new InitiatePaymentCommandHandler(repository.Object, user.Object, pubsub.Object, resolver.Object, providers.Object, options);
+        return Handler(terms);
+    }
+
+    private InitiatePaymentCommandHandler Handler(PaymentGatewayTerms terms)
+    {
+        var options = Options.Create(new PaymentProvidersOptions { DefaultReturnUrl = DefaultReturnUrl, EventsBaseUrl = new Uri("https://www.example.com/notify/") });
+
+        return new InitiatePaymentCommandHandler(repository.Object, user.Object, pubsub.Object, resolver.Object, providers.Object, terms, options);
     }
 
     /// <summary>
     /// Wompi's page refuses less than $1.500 before creating a transaction (pendings/665): the payment is refused here with its
-    /// own error, before anything is stored or any page is asked for. The command's total is $1.190.
+    /// own error, before anything is stored or any page is asked for. The minimum is the one of the catalog of gateways
+    /// (pendings/792). The command's total is $1.190.
     /// </summary>
     [Fact]
     public async Task Handle_BelowTheProviderMinimum_ThrowsItsErrorAndCreatesNothing()
@@ -189,27 +198,14 @@ public class InitiatePaymentCommandHandlerTest
     public async Task Handle_MinimumOfAnotherCurrency_DoesNotApply()
     {
         // Arrange
-        var minimums = new Dictionary<string, Dictionary<string, long>> { ["Wompi"] = new() { ["USD"] = 500_000L } };
-        var handler = new InitiatePaymentCommandHandler(repository.Object, user.Object, pubsub.Object, resolver.Object, providers.Object, Options.Create(new PaymentProvidersOptions { DefaultReturnUrl = DefaultReturnUrl, EventsUrl = new Uri("https://www.example.com/notify/wompi"), MinimumAmounts = minimums }));
+        var usd = PaymentGatewayCountryAggregate.Create(Guid.NewGuid(), "Wompi", "CO", "USD", new PaymentGatewayCountryTerms(true, ProviderFeeSchedule.Create(ProviderFeeRate.Create(265, Money.FromLong(30, "USD"), 1900), null), null, Money.FromLong(500_000L, "USD"), null, null), TestData.User);
+        var handler = Handler(TestData.Terms(usd));
 
         // Act
         var response = await handler.Handle(Command(), CancellationToken.None);
 
         // Assert
         Assert.True(response.Success);
-    }
-
-    [Fact]
-    public void Options_NegativeMinimum_IsRejectedAtStartUp()
-    {
-        // Arrange
-        var options = new PaymentProvidersOptions { DefaultReturnUrl = DefaultReturnUrl, EventsUrl = new Uri("https://www.example.com/notify/wompi"), SecretsKeyName = "merchant-accounts", MinimumAmounts = new() { ["Wompi"] = new() { ["COP"] = -1 } } };
-
-        // Act
-        var problems = options.Validate(new System.ComponentModel.DataAnnotations.ValidationContext(options)).ToList();
-
-        // Assert
-        Assert.Contains(problems, x => x.MemberNames.Contains(nameof(PaymentProvidersOptions.MinimumAmounts)));
     }
 
     private static InitiatePaymentCommand Command(string? provider = null, string? returnUrl = null)

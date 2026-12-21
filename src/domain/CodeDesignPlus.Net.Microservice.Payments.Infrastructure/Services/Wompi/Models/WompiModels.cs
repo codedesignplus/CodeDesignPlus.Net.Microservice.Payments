@@ -417,6 +417,66 @@ public sealed class WompiPayoutBatch
 }
 
 /// <summary>
+/// An account «Pagos a terceros» can pay from (<c>GET /accounts</c>).
+/// </summary>
+public sealed class WompiPayoutAccount
+{
+    /// <summary>
+    /// Id of the account; the Wompi Cuenta is <c>WOMPI_ACCOUNT</c>.
+    /// </summary>
+    [JsonProperty("id")]
+    public string? Id { get; set; }
+
+    /// <summary>
+    /// Available balance in cents.
+    /// </summary>
+    [JsonProperty("balanceInCents")]
+    public long? BalanceInCents { get; set; }
+
+    /// <summary>
+    /// The number, masked by Wompi.
+    /// </summary>
+    [JsonProperty("number")]
+    public string? Number { get; set; }
+
+    /// <summary>
+    /// Status: IN_REVIEW, ACTIVE or INACTIVE.
+    /// </summary>
+    [JsonProperty("status")]
+    public string? Status { get; set; }
+
+    /// <summary>
+    /// Type of the account (AHORROS, CORRIENTE, DEPOSITO_ELECTRONICO).
+    /// </summary>
+    [JsonProperty("accountType")]
+    public string? AccountType { get; set; }
+
+    /// <summary>
+    /// The bank of the account.
+    /// </summary>
+    [JsonProperty("bank")]
+    public WompiBankReference? Bank { get; set; }
+}
+
+/// <summary>
+/// The bank of an account, as Wompi names it.
+/// </summary>
+public sealed class WompiBankReference
+{
+    /// <summary>
+    /// Code of the bank.
+    /// </summary>
+    [JsonProperty("code")]
+    public string? Code { get; set; }
+
+    /// <summary>
+    /// Name of the bank.
+    /// </summary>
+    [JsonProperty("name")]
+    public string? Name { get; set; }
+}
+
+/// <summary>
 /// A bank Wompi can pay to.
 /// </summary>
 public sealed class WompiBank

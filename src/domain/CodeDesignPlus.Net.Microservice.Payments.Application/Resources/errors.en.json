@@ -50,10 +50,23 @@
     "357": "The payment gateway does not accept the private key.",
     "358": "The events secret does not verify the events of the payment gateway.",
     "359": "The events secret or the integrity secret is not from the gateway or belongs to another environment: the four keys must all be test keys or all be live keys.",
-    "371": "The tenant has no collection account yet."
-,
+    "371": "The tenant has no collection account yet.",
     "372": "The amount is below the minimum the payment gateway accepts online.",
     "379": "The beneficiary has no account registered to receive disbursements.",
-    "380": "The commission takes the whole amount: nothing would be left for the beneficiary."
+    "380": "The commission takes the whole amount: nothing would be left for the beneficiary.",
+    "388": "The gateway {0} is not offered in the country of this organization.",
+    "389": "This gateway has no such group of credentials.",
+    "390": "The gateway does not ask for the credential «{0}».",
+    "391": "Enter the {0}.",
+    "392": "The {0} does not have the gateway's format: check that you copied it complete and from the right place.",
+    "393": "The credentials are from different environments: they must all be test ones or all live ones.",
+    "394": "The gateway {0} is already in the catalog of {1} with the currency {2}.",
+    "395": "We could not find that gateway in the catalog.",
+    "396": "Organizations of that country have their collection account connected to this gateway: mark it as not offered instead of deleting it.",
+    "397": "The payouts credentials are from another environment than the collection account: use test ones with a test account and live ones with a live account.",
+    "398": "The gateway rejected the payouts credentials: check that you copied them complete and from the right merchant.",
+    "399": "The gateway has no such source account for payouts: choose one of the ones it lists.",
+    "400": "Connect the collection account to a gateway first: the minimum cannot be lower than the gateway's.",
+    "401": "The gateway {0} does not pay third parties: leave the payout rate and minimum empty."
   }
 }

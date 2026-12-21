@@ -240,7 +240,7 @@ public class RefreshPaymentStatusCommandHandlerTest
 
     private Task<PaymentStatusDto> Handle()
     {
-        var options = Options.Create(new PaymentProvidersOptions { CheckoutLifetime = CheckoutLifetime, CheckoutExpirationGrace = Grace, DefaultReturnUrl = new Uri("https://www.example.com/return"), EventsUrl = new Uri("https://www.example.com/notify/wompi") });
+        var options = Options.Create(new PaymentProvidersOptions { CheckoutLifetime = CheckoutLifetime, CheckoutExpirationGrace = Grace, DefaultReturnUrl = new Uri("https://www.example.com/return"), EventsBaseUrl = new Uri("https://www.example.com/notify/") });
 
         var handler = new RefreshPaymentStatusCommandHandler(repository.Object, Mock.Of<IUserContext>(), providers.Object, resolver.Object, health.Object, mediator.Object, pubsub.Object, options, Mock.Of<ILogger<RefreshPaymentStatusCommandHandler>>());
 

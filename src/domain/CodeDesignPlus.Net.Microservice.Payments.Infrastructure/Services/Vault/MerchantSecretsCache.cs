@@ -13,13 +13,13 @@ public sealed class MerchantSecretsCache(IMemoryCache cache, IOptions<PaymentPro
     private readonly ConcurrentDictionary<Guid, long> versions = new();
 
     /// <inheritdoc/>
-    public MerchantSecrets? Get(Guid accountId, long version)
+    public CredentialValues? Get(Guid accountId, long version)
     {
-        return cache.TryGetValue(KeyOf(accountId, version), out MerchantSecrets? secrets) ? secrets : null;
+        return cache.TryGetValue(KeyOf(accountId, version), out CredentialValues? secrets) ? secrets : null;
     }
 
     /// <inheritdoc/>
-    public void Set(Guid accountId, long version, MerchantSecrets secrets)
+    public void Set(Guid accountId, long version, CredentialValues secrets)
     {
         ArgumentNullException.ThrowIfNull(secrets);
 

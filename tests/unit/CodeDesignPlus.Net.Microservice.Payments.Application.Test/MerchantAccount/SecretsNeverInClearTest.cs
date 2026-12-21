@@ -1,16 +1,16 @@
 using System.Linq;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ConnectMerchantAccount;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ConnectMerchantAccountPayouts;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
-using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.Mongo.Extensions;
 using CodeDesignPlus.Net.ValueObjects.Location;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using Xunit;
 using AppErrors = CodeDesignPlus.Net.Microservice.Payments.Application.Errors;
@@ -29,22 +29,28 @@ public class SecretsNeverInClearTest
     private const string IntegritySecret = "test_integrity_INTEGRITY-PROBE-660-zz33";
     private const string PayoutsApiKey = "PAYOUTS-APIKEY-PROBE-660-zz44";
     private const string PayoutsPrincipal = "PAYOUTS-PRINCIPAL-PROBE-660-zz55";
+    private const string PayoutsEventsSecret = "PAYOUTS-EVENTS-PROBE-660-zz66";
 
-    private static readonly string[] Probes = ["PRIVATE-PROBE", "EVENTS-PROBE", "INTEGRITY-PROBE", "APIKEY-PROBE", "PRINCIPAL-PROBE"];
+    private static readonly string[] Probes = ["PRIVATE-PROBE", "EVENTS-PROBE", "INTEGRITY-PROBE", "APIKEY-PROBE", "PRINCIPAL-PROBE", "PAYOUTS-EVENTS-PROBE"];
 
     private readonly CapturingLogger<MerchantAccountConnector> connectorLog = new();
     private readonly Mock<IMerchantAccountRepository> repository = new();
     private readonly Mock<IPaymentProviderFactory> providers = new();
     private readonly Mock<IMerchantCredentialsProvider> validator = new();
     private readonly Mock<IPayoutProvider> payouts = new();
+    private readonly Mock<IPaymentGatewayCountryRepository> catalog = new();
     private MerchantAccountAggregate? stored;
 
     public SecretsNeverInClearTest()
     {
         MongoSerializerRegistration.RegisterSerializers();
 
+        providers.Setup(x => x.FindGateway(It.Is<string?>(code => string.Equals(code, "Wompi", StringComparison.OrdinalIgnoreCase)))).Returns(TestGateway.Mock().Object);
         providers.Setup(x => x.GetCredentials("Wompi")).Returns(validator.Object);
         providers.Setup(x => x.GetPayouts("Wompi")).Returns(payouts.Object);
+        catalog.Setup(x => x.GetOfferedByCountryAsync("CO", It.IsAny<CancellationToken>())).ReturnsAsync([TestData.WompiColombia()]);
+        payouts.Setup(x => x.GetSourceAccountsAsync(It.IsAny<MerchantAccountEnvironment>(), It.IsAny<CredentialValues>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new PayoutSourceAccountOption("WOMPI_ACCOUNT", "DEPOSITO_ELECTRONICO", null, null, "ACTIVE", null, true)]);
 
         repository.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(() => stored);
         repository
@@ -72,6 +78,21 @@ public class SecretsNeverInClearTest
         // Assert
         var document = stored!.ToBsonDocument().ToJson();
         Assert.False(Probes.Any(probe => document.Contains(probe, StringComparison.Ordinal)), document);
+    }
+
+    [Fact]
+    public async Task ConnectPayouts_StoredDocument_HasNoSecretInClear()
+    {
+        // Arrange
+        Validates(true);
+        await Handler().Handle(Command(), CancellationToken.None);
+
+        // Act
+        await PayoutsHandler().Handle(new ConnectMerchantAccountPayoutsCommand(new Dictionary<string, string> { ["payoutsUserPrincipalId"] = PayoutsPrincipal, ["payoutsApiKey"] = PayoutsApiKey, ["payoutsEventsSecret"] = PayoutsEventsSecret }, "WOMPI_ACCOUNT"), CancellationToken.None);
+
+        // Assert
+        var document = stored!.ToBsonDocument().ToJson();
+        Assert.False(!document.Contains("zz66", StringComparison.Ordinal) || Probes.Any(probe => document.Contains(probe, StringComparison.Ordinal)), document);
     }
 
     [Fact]
@@ -104,45 +125,59 @@ public class SecretsNeverInClearTest
     private void Validates(bool isValid)
     {
         // The reason echoes nothing the tenant pasted, as the real adapter does.
-        validator.Setup(x => x.ValidateAsync(It.IsAny<string>(), It.IsAny<MerchantSecrets>(), It.IsAny<CancellationToken>())).ReturnsAsync(new MerchantValidation(isValid, MerchantAccountEnvironment.Sandbox, "Comercio SAS", isValid ? null : AppErrors.MerchantPrivateKeyWasRejected));
+        validator.Setup(x => x.ValidateAsync(It.IsAny<CredentialValues>(), It.IsAny<CancellationToken>())).ReturnsAsync(new MerchantValidation(isValid, MerchantAccountEnvironment.Sandbox, "Comercio SAS", isValid ? null : AppErrors.MerchantPrivateKeyWasRejected));
     }
 
-    private ConnectMerchantAccountCommandHandler Handler()
+    private ConnectMerchantAccountCommandHandler Handler() => new(repository.Object, Connector(), Views(), User(), Tenant(), Mock.Of<IPubSub>(), Mock.Of<IMerchantSecretsCache>());
+
+    private ConnectMerchantAccountPayoutsCommandHandler PayoutsHandler() => new(repository.Object, Connector(), Views(), User(), Tenant(), Mock.Of<IPubSub>(), Mock.Of<IMerchantSecretsCache>());
+
+    private MerchantAccountConnector Connector() => new(providers.Object, catalog.Object, new FakeCipher(), connectorLog);
+
+    private static IMerchantAccountViews Views()
     {
-        var options = Options.Create(new PaymentProvidersOptions
-        {
-            Routing = new Dictionary<string, string> { ["CO"] = "Wompi" },
-            DefaultReturnUrl = new Uri("https://www.example.com/return"),
-            EventsUrl = new Uri("https://www.example.com/notify/wompi")
-        });
+        var views = new Mock<IMerchantAccountViews>();
 
-        var connector = new MerchantAccountConnector(providers.Object, new FakeCipher(), connectorLog);
+        views.Setup(x => x.ViewAsync(It.IsAny<MerchantAccountAggregate>(), It.IsAny<CancellationToken>())).ReturnsAsync(new MerchantAccountDto());
 
+        return views.Object;
+    }
+
+    private static IUserContext User()
+    {
         var user = new Mock<IUserContext>();
         user.SetupGet(x => x.Tenant).Returns(TestData.Tenant);
         user.SetupGet(x => x.IdUser).Returns(TestData.User);
 
-        var tenant = new Mock<Security.Abstractions.ITenant>();
-        tenant.SetupGet(x => x.Country).Returns(Country.Create(Guid.NewGuid(), "Colombia", "CO", "COL", 170, "+57", "America/Bogota", CodeDesignPlus.Net.ValueObjects.Financial.Currency.Create(Guid.NewGuid(), "Peso colombiano", "COP", "$", 2, 170)));
-
-        return new ConnectMerchantAccountCommandHandler(repository.Object, connector, user.Object, tenant.Object, Mock.Of<IPubSub>(), Mock.Of<IMerchantSecretsCache>(), options);
+        return user.Object;
     }
 
-    private static ConnectMerchantAccountCommand Command() => new("pub_test_tenant", PrivateKey, EventsSecret, IntegritySecret, PayoutsPrincipal, PayoutsApiKey, "wompi-account-1");
+    private static Security.Abstractions.ITenant Tenant()
+    {
+        var currency = CodeDesignPlus.Net.ValueObjects.Financial.Currency.Create(Guid.NewGuid(), "Peso colombiano", "COP", "$", 2, 170);
+
+        var tenant = new Mock<Security.Abstractions.ITenant>();
+        tenant.SetupGet(x => x.Country).Returns(Country.Create(Guid.NewGuid(), "Colombia", "CO", "COL", 170, "+57", "America/Bogota", currency));
+        tenant.SetupGet(x => x.Currency).Returns(currency);
+
+        return tenant.Object;
+    }
+
+    private static ConnectMerchantAccountCommand Command() => new("Wompi", new Dictionary<string, string> { ["publicKey"] = "pub_test_tenant", ["privateKey"] = PrivateKey, ["eventsSecret"] = EventsSecret, ["integritySecret"] = IntegritySecret });
 
     /// <summary>
     /// Stands for the Vault: the ciphertext is opaque and does not contain the secret.
     /// </summary>
     private sealed class FakeCipher : IMerchantSecretCipher
     {
-        public Task<SealedSecrets> SealAsync(Guid tenant, MerchantSecrets secrets, CancellationToken cancellationToken)
+        public Task<Dictionary<string, string>> SealAsync(Guid tenant, IReadOnlyDictionary<string, string> secrets, CancellationToken cancellationToken)
         {
-            static string Seal(string? value) => value is null ? null! : "vault:v1:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
+            static string Seal(string value) => "vault:v1:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
 
-            return Task.FromResult(new SealedSecrets(Seal(secrets.PrivateKey), Seal(secrets.EventsSecret), Seal(secrets.IntegritySecret), secrets.PayoutsPrincipalId is null ? null : Seal(secrets.PayoutsPrincipalId), secrets.PayoutsApiKey is null ? null : Seal(secrets.PayoutsApiKey)));
+            return Task.FromResult(secrets.ToDictionary(x => x.Key, x => Seal(x.Value)));
         }
 
-        public Task<MerchantSecrets> OpenAsync(Guid tenant, SealedSecrets secrets, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<CredentialValues> OpenAsync(Guid tenant, IReadOnlyDictionary<string, string> ciphertexts, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>

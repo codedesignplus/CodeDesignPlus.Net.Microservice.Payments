@@ -27,7 +27,59 @@ public interface IPayoutProvider : IPaymentProvider
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The banks, with the id the provider expects in a payout.</returns>
     Task<IReadOnlyList<PayoutBank>> GetBanksAsync(MerchantCredentials credentials, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The accounts the gateway can pay third parties from, asked with the payouts credentials in the environment of the
+    /// collection account. It is also how those credentials are validated: they have no format that tells their
+    /// environment, only the API that answers to them does.
+    /// </summary>
+    /// <param name="environment">The environment of the collection account.</param>
+    /// <param name="credentials">The payouts credentials in clear.</param>
+    /// <param name="currency">ISO 4217 currency the balances are expressed in: the tenant's.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The source accounts.</returns>
+    /// <exception cref="CodeDesignPlus.Net.Exceptions.CodeDesignPlusException">Thrown when the gateway rejects the credentials, telling apart those of the other environment.</exception>
+    Task<IReadOnlyList<PayoutSourceAccountOption>> GetSourceAccountsAsync(MerchantAccountEnvironment environment, CredentialValues credentials, string currency, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads an event the gateway posted to the payouts webhook, without trusting it yet.
+    /// </summary>
+    /// <param name="body">The raw body of the request.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What the event claims, or null when it is not a payouts event this adapter knows.</returns>
+    Task<ProviderPayoutNotification?> ReadPayoutNotificationAsync(string body, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Checks the signature of a payouts event against the payouts events secret of the account it refers to.
+    /// </summary>
+    /// <param name="body">The raw body of the request.</param>
+    /// <param name="checksumHeader">The checksum the gateway sent in a header, when it sends one.</param>
+    /// <param name="credentials">The merchant account the event refers to.</param>
+    /// <returns>Whether the event was signed by that merchant.</returns>
+    bool IsAuthenticPayoutEvent(string body, string? checksumHeader, MerchantCredentials credentials);
 }
+
+/// <summary>
+/// An account the gateway can pay third parties from, as it lists it.
+/// </summary>
+/// <param name="Id">Id of the account at the gateway.</param>
+/// <param name="AccountType">Type of the account, as the gateway names it.</param>
+/// <param name="BankName">Bank of the account, when it is a bank account.</param>
+/// <param name="MaskedNumber">The number as the gateway masks it; never the whole number.</param>
+/// <param name="Status">Status of the account, as the gateway names it.</param>
+/// <param name="Balance">Its available balance, when the gateway says it.</param>
+/// <param name="IsSuggested">Whether it is the one to offer first: the gateway's own balance, where the collected money is.</param>
+public sealed record PayoutSourceAccountOption(string Id, string? AccountType, string? BankName, string? MaskedNumber, string? Status, Money? Balance, bool IsSuggested);
+
+/// <summary>
+/// A payouts event as the gateway posted it, before its signature is checked.
+/// </summary>
+/// <param name="Event">The kind of event, as the gateway names it (for example <c>payout.updated</c>).</param>
+/// <param name="Reference">The reference of the batch, which is the id of the payout in this service, when the event carries it.</param>
+/// <param name="BatchId">Id of the batch at the gateway, when the event carries it.</param>
+/// <param name="TransactionId">Id of the transaction at the gateway, when the event is about one.</param>
+/// <param name="Status">The status the event reports, as the gateway names it.</param>
+public sealed record ProviderPayoutNotification(string Event, string? Reference, string? BatchId, string? TransactionId, string? Status);
 
 /// <summary>
 /// A payout as the provider needs it.

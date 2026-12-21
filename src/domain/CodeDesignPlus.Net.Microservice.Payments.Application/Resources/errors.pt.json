@@ -50,10 +50,23 @@
     "357": "O gateway não aceita a chave privada.",
     "358": "O segredo de eventos não verifica os eventos do gateway.",
     "359": "O segredo de eventos ou o de integridade não é do gateway ou é de outro ambiente: as quatro chaves devem ser todas de teste ou todas de produção.",
-    "371": "O condomínio ainda não tem conta de arrecadação."
-,
+    "371": "O condomínio ainda não tem conta de arrecadação.",
     "372": "O valor é menor que o mínimo que o gateway aceita para pagar on-line.",
     "379": "O beneficiário não tem uma conta registrada para receber repasses.",
-    "380": "A comissão fica com todo o valor: não sobraria nada para o beneficiário."
+    "380": "A comissão fica com todo o valor: não sobraria nada para o beneficiário.",
+    "388": "O gateway {0} não é oferecido no país desta organização.",
+    "389": "Este gateway não tem esse grupo de credenciais.",
+    "390": "O gateway não pede a credencial «{0}».",
+    "391": "Informe {0}.",
+    "392": "{0} não tem o formato do gateway: verifique se você a copiou completa e do lugar certo.",
+    "393": "As credenciais são de ambientes diferentes: devem ser todas de teste ou todas de produção.",
+    "394": "O gateway {0} já está no catálogo de {1} com a moeda {2}.",
+    "395": "Não encontramos esse gateway no catálogo.",
+    "396": "Há organizações desse país com a conta de recebimento conectada a este gateway: marque-o como não oferecido em vez de excluí-lo.",
+    "397": "As credenciais de pagamentos a terceiros são de outro ambiente que a conta de recebimento: use as de teste com uma conta de teste e as de produção com uma de produção.",
+    "398": "O gateway rejeitou as credenciais de pagamentos a terceiros: verifique se você as copiou completas e do comércio certo.",
+    "399": "O gateway não tem essa conta de origem para os pagamentos a terceiros: escolha uma das que ele lista.",
+    "400": "Conecte primeiro a conta de recebimento a um gateway: o mínimo não pode ser menor que o do gateway.",
+    "401": "O gateway {0} não faz pagamentos a terceiros: deixe vazios a tarifa e o mínimo dos pagamentos a terceiros."
   }
 }

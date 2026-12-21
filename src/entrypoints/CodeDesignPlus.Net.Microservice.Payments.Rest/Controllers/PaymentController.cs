@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CodeDesignPlus.Net.Microservice.Commons.EntryPoints.Rest.OpenApi;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.ProcessProviderEvent;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.ProcessPayoutEvent;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.RefreshPaymentStatus;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetAllPaymentSummaries;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Queries.GetAllPlatformPayments;
@@ -121,6 +122,45 @@ public class PaymentController(IMediator mediator) : ControllerBase
         try
         {
             await mediator.Send(new ProcessProviderEventCommand(providerName, body), cancellationToken);
+        }
+        catch (CodeDesignPlusException exception) when (TransientFailures.IsTransient(exception))
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return Ok();
+    }
+
+    /// <summary>
+    /// Receives an event of a gateway's payouts
+    /// </summary>
+    /// <remarks>
+    /// The webhook to configure on the gateway's panel for its payouts to third parties, apart from the collection one
+    /// (<c>payoutsEventsUrl</c> of the collection account). The event is verified with the payouts events secret of the
+    /// account it refers to, from the checksum of the <c>X-Event-Checksum</c> header or, without it, the one of the body;
+    /// one that cannot be trusted is discarded. It answers 200 even then, so the gateway does not keep retrying, and 503
+    /// when something it depends on does not answer, so the gateway sends it again.
+    /// </remarks>
+    /// <param name="providerName">The code of the gateway that posts the event, for example <c>wompi</c>.</param>
+    /// <param name="checksum">The checksum the gateway sends in the <c>X-Event-Checksum</c> header.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The event was received.</returns>
+    [HttpPost("notify/{providerName}/payouts")]
+    [Description("Recibir un evento de pagos a terceros de una pasarela")]
+    [AllowAnonymous]
+    [ExcludeFromMcp]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> NotifyPayouts(string providerName, [FromHeader(Name = "X-Event-Checksum")] string? checksum, CancellationToken cancellationToken)
+    {
+        // El cuerpo se lee crudo porque la firma se calcula sobre él: no puede pasar por ningún deserializador.
+        using var reader = new StreamReader(Request.Body);
+
+        var body = await reader.ReadToEndAsync(cancellationToken);
+
+        try
+        {
+            await mediator.Send(new ProcessPayoutEventCommand(providerName, body, checksum), cancellationToken);
         }
         catch (CodeDesignPlusException exception) when (TransientFailures.IsTransient(exception))
         {

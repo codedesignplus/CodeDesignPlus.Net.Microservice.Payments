@@ -1,16 +1,14 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Fees;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 
 /// <summary>
-/// The commission comes from the tenant's rates, from the provider's default when it set none, and from the provider when
-/// it reports it.
+/// The commission comes from the tenant's rates, from the ones its gateway publishes in the catalog of its country when it
+/// set none, and from the gateway when it reports it.
 /// </summary>
 public class ProviderFeeCalculatorTest
 {
@@ -19,7 +17,7 @@ public class ProviderFeeCalculatorTest
     private readonly Mock<IMerchantAccountRepository> accounts = new();
 
     [Fact]
-    public async Task ForAsync_AccountWithoutRates_UsesTheDefaultOfTheProvider()
+    public async Task ForAsync_AccountWithoutRates_UsesTheOnesOfTheCatalog()
     {
         // Arrange
         accounts.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.ActiveAccount());
@@ -48,7 +46,7 @@ public class ProviderFeeCalculatorTest
     }
 
     [Fact]
-    public async Task ForAsync_PlatformAccount_UsesTheDefaultWithoutLookingForATenantAccount()
+    public async Task ForAsync_PlatformAccount_UsesTheCatalogWithoutLookingForATenantAccount()
     {
         // Act
         var fee = await Calculator().ForAsync(TestData.Payment(platformAccount: true), Gross, "CARD", null, CancellationToken.None);
@@ -72,7 +70,7 @@ public class ProviderFeeCalculatorTest
     }
 
     [Fact]
-    public async Task ForAsync_NoRatesForTheProvider_IsUnknown()
+    public async Task ForAsync_GatewayNotInTheCatalog_IsUnknown()
     {
         // Act
         var fee = await Calculator(withDefault: false).ForAsync(TestData.Payment(platformAccount: true), Gross, "PSE", null, CancellationToken.None);
@@ -81,18 +79,23 @@ public class ProviderFeeCalculatorTest
         Assert.Null(fee);
     }
 
+    [Fact]
+    public async Task ForAsync_PaymentMethodWithItsOwnRateInTheCatalog_UsesIt()
+    {
+        // Arrange
+        accounts.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.ActiveAccount());
+
+        // Act
+        var fee = await Calculator().ForAsync(TestData.Payment(), Gross, "BANCOLOMBIA_QR", null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal((10_000L, 1_900L), (fee!.Fee.Amount, fee.Tax.Amount));
+    }
+
     private ProviderFeeCalculator Calculator(bool withDefault = true)
     {
-        var options = new PaymentProvidersOptions();
+        var terms = withDefault ? TestData.Terms() : TestData.NoTerms();
 
-        if (withDefault)
-        {
-            options.DefaultFees["Wompi"] = new ProviderFeeScheduleOptions
-            {
-                Default = new ProviderFeeRateOptions { RateBasisPoints = 265, FixedAmount = 70_000L, Currency = "COP", TaxRateBasisPoints = 1900 }
-            };
-        }
-
-        return new ProviderFeeCalculator(accounts.Object, Options.Create(options), Mock.Of<ILogger<ProviderFeeCalculator>>());
+        return new ProviderFeeCalculator(accounts.Object, terms, Mock.Of<ILogger<ProviderFeeCalculator>>());
     }
 }

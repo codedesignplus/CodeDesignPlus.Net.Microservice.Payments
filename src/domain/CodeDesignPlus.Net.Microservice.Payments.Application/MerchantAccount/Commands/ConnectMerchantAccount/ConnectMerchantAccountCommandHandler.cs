@@ -1,7 +1,5 @@
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ConnectMerchantAccount;
 
@@ -9,10 +7,10 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.C
 /// Connects the collection account of the tenant in session.
 /// </summary>
 /// <remarks>
-/// A tenant created before collection accounts existed has none: it is created here, routed by the country of the
-/// tenant in session, exactly as the consumer of the tenant's creation would have done.
+/// A tenant created before collection accounts existed has none: it is created here, with the country of the tenant in
+/// session, exactly as the consumer of the tenant's creation would have done.
 /// </remarks>
-public class ConnectMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantAccountConnector connector, IUserContext user, Security.Abstractions.ITenant tenantContext, IPubSub pubsub, IMerchantSecretsCache cache, IOptions<PaymentProvidersOptions> options) : ICommandHandler<ConnectMerchantAccountCommand, MerchantAccountDto>
+public class ConnectMerchantAccountCommandHandler(IMerchantAccountRepository repository, IMerchantAccountConnector connector, IMerchantAccountViews views, IUserContext user, Security.Abstractions.ITenant tenantContext, IPubSub pubsub, IMerchantSecretsCache cache) : ICommandHandler<ConnectMerchantAccountCommand, MerchantAccountDto>
 {
     public async ValueTask<MerchantAccountDto> Handle(ConnectMerchantAccountCommand request, CancellationToken cancellationToken)
     {
@@ -26,7 +24,7 @@ public class ConnectMerchantAccountCommandHandler(IMerchantAccountRepository rep
         // Checked before storing anything: connecting over a connected account would overwrite the keys that work.
         ApplicationGuard.IsTrue(current.Status is not (MerchantAccountStatus.PendingConnection or MerchantAccountStatus.Disabled), Domain.Errors.MerchantAccountIsAlreadyConnected);
 
-        var connection = await connector.ValidateAndStoreAsync(current, request.ToKeys(), cancellationToken);
+        var connection = await connector.ValidateCollectAsync(current, request.Gateway, request.Credentials, cancellationToken);
 
         MerchantAccountAggregate saved = null!;
 
@@ -43,20 +41,12 @@ public class ConnectMerchantAccountCommandHandler(IMerchantAccountRepository rep
 
         await pubsub.PublishAsync(saved.GetAndClearEvents(), cancellationToken);
 
-        return MerchantAccountDto.From(saved, options.Value);
+        return await views.ViewAsync(saved, cancellationToken);
     }
 
     private async Task<MerchantAccountAggregate> LoadAsync(Guid tenant, CancellationToken cancellationToken)
     {
-        var account = await repository.GetByTenantAsync(tenant, cancellationToken)
-            ?? MerchantAccountAggregate.CreatePending(tenant, tenantContext.Country.Alpha2, options.Value.ProviderFor(tenantContext.Country.Alpha2), user.IdUser);
-
-        // The country may have been routed after the account was created.
-        if (account.Provider is null && options.Value.ProviderFor(account.Country) is { } provider)
-        {
-            account.AssignProvider(provider);
-        }
-
-        return account;
+        return await repository.GetByTenantAsync(tenant, cancellationToken)
+            ?? MerchantAccountAggregate.CreatePending(tenant, tenantContext.Country.Alpha2, user.IdUser);
     }
 }

@@ -2,7 +2,6 @@ using CodeDesignPlus.Net.Exceptions;
 using CodeDesignPlus.Net.Exceptions.Extensions;
 using CodeDesignPlus.Net.Exceptions.Guards;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
-using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.Vault.Abstractions;
 using CodeDesignPlus.Net.Vault.Abstractions.Options;
 
@@ -17,7 +16,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Vault
 /// a ciphertext copied from one tenant's account to another's does not decrypt. Every account is encrypted with the same
 /// key, <c>PaymentProviders:SecretsKeyName</c>, which the SDK creates derived on first use and refuses if it exists
 /// without derivation; a key per encryption would leave tens of thousands of keys in the Vault, orphaned at every
-/// rotation. The secrets of an account go in one batch.
+/// rotation. The secrets of an account go in one batch, in the order of their keys.
 /// <para>
 /// A Vault that does not answer is reported as <see cref="Errors.MerchantSecretsVaultIsUnavailable"/>, which the
 /// entrypoints answer as unavailable so the caller retries; nothing falls back to secrets in clear.
@@ -31,45 +30,41 @@ public sealed class VaultMerchantSecretCipher(IVaultTransit transit, IOptions<Va
     public const string SecretContextName = "merchant_account";
 
     /// <inheritdoc/>
-    public async Task<SealedSecrets> SealAsync(Guid tenant, MerchantSecrets secrets, CancellationToken cancellationToken)
+    public async Task<Dictionary<string, string>> SealAsync(Guid tenant, IReadOnlyDictionary<string, string> secrets, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(secrets);
 
-        var plain = new List<string> { secrets.PrivateKey, secrets.EventsSecret, secrets.IntegritySecret };
-
-        if (secrets.HasPayouts)
+        if (secrets.Count == 0)
         {
-            plain.Add(secrets.PayoutsPrincipalId!);
-            plain.Add(secrets.PayoutsApiKey!);
+            return [];
         }
+
+        var keys = secrets.Keys.ToList();
 
         var context = ContextOf(tenant);
 
-        var ciphertexts = await CallVaultAsync(() => transit.EncryptAsync(providersOptions.Value.SecretsKeyName, plain, context), tenant);
+        var ciphertexts = await CallVaultAsync(() => transit.EncryptAsync(providersOptions.Value.SecretsKeyName, [.. keys.Select(x => secrets[x])], context), tenant);
 
-        return new SealedSecrets(ciphertexts[0], ciphertexts[1], ciphertexts[2], secrets.HasPayouts ? ciphertexts[3] : null, secrets.HasPayouts ? ciphertexts[4] : null);
+        return keys.Select((key, index) => (key, index)).ToDictionary(x => x.key, x => ciphertexts[x.index], StringComparer.Ordinal);
     }
 
     /// <inheritdoc/>
-    public async Task<MerchantSecrets> OpenAsync(Guid tenant, SealedSecrets secrets, CancellationToken cancellationToken)
+    public async Task<CredentialValues> OpenAsync(Guid tenant, IReadOnlyDictionary<string, string> ciphertexts, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(secrets);
+        ArgumentNullException.ThrowIfNull(ciphertexts);
 
-        var hasPayouts = secrets.PayoutsPrincipalId is not null && secrets.PayoutsApiKey is not null;
-
-        var ciphertexts = new List<string> { secrets.PrivateKey, secrets.EventsSecret, secrets.IntegritySecret };
-
-        if (hasPayouts)
+        if (ciphertexts.Count == 0)
         {
-            ciphertexts.Add(secrets.PayoutsPrincipalId!);
-            ciphertexts.Add(secrets.PayoutsApiKey!);
+            return CredentialValues.Empty;
         }
+
+        var keys = ciphertexts.Keys.ToList();
 
         var context = ContextOf(tenant);
 
-        var plain = await CallVaultAsync(() => transit.DecryptAsync(providersOptions.Value.SecretsKeyName, ciphertexts, context), tenant);
+        var plain = await CallVaultAsync(() => transit.DecryptAsync(providersOptions.Value.SecretsKeyName, [.. keys.Select(x => ciphertexts[x])], context), tenant);
 
-        return new MerchantSecrets(plain[0], plain[1], plain[2], hasPayouts ? plain[3] : null, hasPayouts ? plain[4] : null);
+        return new CredentialValues(keys.Select((key, index) => (key, index)).ToDictionary(x => x.key, x => plain[x.index], StringComparer.Ordinal));
     }
 
     private async Task<T> CallVaultAsync<T>(Func<Task<T>> call, Guid tenant)

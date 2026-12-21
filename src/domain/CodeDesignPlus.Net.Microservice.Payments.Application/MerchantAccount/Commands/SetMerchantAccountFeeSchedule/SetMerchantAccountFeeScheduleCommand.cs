@@ -1,9 +1,7 @@
 using CodeDesignPlus.Net.gRpc.Clients.Abstractions;
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.ValueObjects.Financial;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.SetMerchantAccountFeeSchedule;
 
@@ -59,7 +57,7 @@ public class Validator : AbstractValidator<SetMerchantAccountFeeScheduleCommand>
 /// Converts the rates to basis points and minor units and keeps them on the account. The account must exist: it is born
 /// with the tenant, or when a tenant created before collection accounts connects its keys.
 /// </summary>
-public class SetMerchantAccountFeeScheduleCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IOptions<PaymentProvidersOptions> options) : ICommandHandler<SetMerchantAccountFeeScheduleCommand, MerchantAccountDto>
+public class SetMerchantAccountFeeScheduleCommandHandler(IMerchantAccountRepository repository, IUserContext user, IPubSub pubsub, ICurrencyGrpc currencyGrpc, IMerchantAccountViews views) : ICommandHandler<SetMerchantAccountFeeScheduleCommand, MerchantAccountDto>
 {
     public async ValueTask<MerchantAccountDto> Handle(SetMerchantAccountFeeScheduleCommand request, CancellationToken cancellationToken)
     {
@@ -94,7 +92,7 @@ public class SetMerchantAccountFeeScheduleCommandHandler(IMerchantAccountReposit
 
         await pubsub.PublishAsync(saved.GetAndClearEvents(), cancellationToken);
 
-        return MerchantAccountDto.From(saved, options.Value);
+        return await views.ViewAsync(saved, cancellationToken);
     }
 
     private async Task<ProviderFeeRate> ToRateAsync(ProviderFeeRateInput input, CancellationToken cancellationToken)

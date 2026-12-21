@@ -23,8 +23,14 @@ public sealed class WompiPlatformAccount(IOptions<WompiOptions> options) : IPlat
             return null;
         }
 
-        var secrets = new MerchantSecrets(platform.PrivateKey, platform.EventsSecret, platform.IntegritySecret, null, null);
+        var values = new CredentialValues(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [WompiCredentialKeys.PublicKey] = platform.PublicKey,
+            [WompiCredentialKeys.PrivateKey] = platform.PrivateKey,
+            [WompiCredentialKeys.EventsSecret] = platform.EventsSecret,
+            [WompiCredentialKeys.IntegritySecret] = platform.IntegritySecret
+        });
 
-        return new MerchantCredentials(WompiProvider.ProviderCode, environment.Value, platform.PublicKey, secrets, null);
+        return new MerchantCredentials(WompiProvider.ProviderCode, environment.Value, values, null);
     }
 }

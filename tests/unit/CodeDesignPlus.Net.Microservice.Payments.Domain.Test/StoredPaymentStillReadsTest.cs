@@ -89,7 +89,7 @@ public class StoredPaymentStillReadsTest
     public void Deserialize_AccountWithoutFeeSchedule_ReadsItAsAbsent()
     {
         // Arrange
-        var account = MerchantAccountAggregate.CreatePending(Guid.NewGuid(), "CO", "Wompi", Guid.NewGuid());
+        var account = MerchantAccountAggregate.CreatePending(Guid.NewGuid(), "CO", Guid.NewGuid());
 
         account.SetFeeSchedule(ProviderFeeSchedule.Create(ProviderFeeRate.Create(265, Money.FromLong(70_000L, "COP"), 1900), null), Guid.NewGuid());
 

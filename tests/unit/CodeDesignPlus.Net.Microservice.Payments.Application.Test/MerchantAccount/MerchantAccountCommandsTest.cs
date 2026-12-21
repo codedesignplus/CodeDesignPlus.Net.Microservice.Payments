@@ -2,6 +2,8 @@ using System.Linq;
 using System.Reflection;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Accounts;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.ConnectMerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands.CreatePendingMerchantAccount;
@@ -13,7 +15,6 @@ using CodeDesignPlus.Net.Microservice.Payments.Domain.DomainEvents;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.ValueObjects.Location;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Xunit;
 using DomainErrors = CodeDesignPlus.Net.Microservice.Payments.Domain.Errors;
@@ -21,17 +22,19 @@ using DomainErrors = CodeDesignPlus.Net.Microservice.Payments.Domain.Errors;
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Test.MerchantAccount;
 
 /// <summary>
-/// The collection account is born with the tenant, is connected only once, and never answers a secret.
+/// The collection account is born with the tenant and without gateway, is connected only once to a gateway of its country,
+/// and never answers a secret.
 /// </summary>
 public class MerchantAccountCommandsTest
 {
-    private static readonly Uri EventsUrl = new("https://www.example.com/notify/wompi");
+    private static readonly Uri EventsBaseUrl = new("https://www.example.com/notify/");
 
     private readonly Mock<IMerchantAccountRepository> repository = new();
     private readonly Mock<IMerchantAccountConnector> connector = new();
     private readonly Mock<IUserContext> user = new();
     private readonly Mock<IPubSub> pubsub = new();
     private readonly Mock<IMerchantSecretsCache> cache = new();
+    private readonly Mock<IPaymentProviderFactory> providers = new();
     private MerchantAccountAggregate? stored;
 
     public MerchantAccountCommandsTest()
@@ -57,19 +60,22 @@ public class MerchantAccountCommandsTest
             });
 
         connector
-            .Setup(x => x.ValidateAndStoreAsync(It.IsAny<MerchantAccountAggregate>(), It.IsAny<MerchantKeys>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MerchantConnection(MerchantAccountEnvironment.Sandbox, "pub_test_tenant", "Comercio SAS", new SealedSecrets("vault:v1:prv", "vault:v1:evt", "vault:v1:int", null, null), "1111", "2222", "3333", null, null));
+            .Setup(x => x.ValidateCollectAsync(It.IsAny<MerchantAccountAggregate>(), "Wompi", It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new MerchantConnection("Wompi", MerchantAccountEnvironment.Sandbox, "Comercio SAS", TestData.StoredCollect()));
+
+        providers.Setup(x => x.CapabilitiesOf(It.Is<string?>(code => code == "Wompi"))).Returns([PaymentGatewayCapability.Collect, PaymentGatewayCapability.Payouts]);
+        providers.Setup(x => x.CapabilitiesOf(It.Is<string?>(code => code != "Wompi"))).Returns([]);
     }
 
     [Fact]
-    public async Task CreatePending_NewTenant_RoutesTheAccountByCountry()
+    public async Task CreatePending_NewTenant_IsBornWithoutGateway()
     {
         // Act
-        await new CreatePendingMerchantAccountCommandHandler(repository.Object, pubsub.Object, Options(), Mock.Of<ILogger<CreatePendingMerchantAccountCommandHandler>>())
+        await new CreatePendingMerchantAccountCommandHandler(repository.Object, pubsub.Object)
             .Handle(new CreatePendingMerchantAccountCommand(TestData.Tenant, "CO", TestData.User), CancellationToken.None);
 
         // Assert
-        Assert.Equal((MerchantAccountAggregate.IdFor(TestData.Tenant), MerchantAccountStatus.PendingConnection, "Wompi"), (stored!.Id, stored.Status, stored.Provider));
+        Assert.Equal((MerchantAccountAggregate.IdFor(TestData.Tenant), MerchantAccountStatus.PendingConnection, (string?)null, "CO"), (stored!.Id, stored.Status, stored.Provider, stored.Country));
         pubsub.Verify(x => x.PublishAsync(It.Is<IReadOnlyList<IDomainEvent>>(events => events.OfType<MerchantAccountCreatedDomainEvent>().Any()), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -84,7 +90,7 @@ public class MerchantAccountCommandsTest
 
         // Assert
         Assert.Equal(DomainErrors.MerchantAccountIsAlreadyConnected.GetCode(), exception.Code);
-        connector.Verify(x => x.ValidateAndStoreAsync(It.IsAny<MerchantAccountAggregate>(), It.IsAny<MerchantKeys>(), It.IsAny<CancellationToken>()), Times.Never);
+        connector.Verify(x => x.ValidateCollectAsync(It.IsAny<MerchantAccountAggregate>(), It.IsAny<string>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -97,7 +103,20 @@ public class MerchantAccountCommandsTest
         var dto = await ConnectHandler().Handle(ConnectCommand(), CancellationToken.None);
 
         // Assert
-        Assert.Equal((MerchantAccountStatus.Active, "Wompi", "1111", EventsUrl.ToString()), (dto.Status, dto.Provider, dto.PrivateKeyHint, dto.EventsUrl));
+        Assert.Equal((MerchantAccountStatus.Active, "Wompi", "nant", "https://www.example.com/notify/wompi", "https://www.example.com/notify/wompi/payouts"), (dto.Status, dto.Provider, dto.Credentials.Single(x => x.Key == "privateKey").Hint, dto.EventsUrl, dto.PayoutsEventsUrl));
+    }
+
+    [Fact]
+    public async Task Connect_ConnectedAccount_AnswersTheRatesAndMinimumsOfTheCatalog()
+    {
+        // Arrange
+        stored = TestData.PendingAccount();
+
+        // Act
+        var dto = await ConnectHandler().Handle(ConnectCommand(), CancellationToken.None);
+
+        // Assert
+        Assert.Equal((265, true, 150_000L, 184_900L), (dto.FeeSchedule!.Default.RateBasisPoints, dto.FeeScheduleIsDefault, dto.ProviderMinimumAmounts.Single().Amount, dto.PayoutFees.Single().FixedAmount));
     }
 
     [Fact]
@@ -111,7 +130,7 @@ public class MerchantAccountCommandsTest
 
         // Assert
         cache.Verify(x => x.Forget(stored!.Id), Times.Once);
-        Assert.Equal((MerchantAccountStatus.Disabled, (SealedSecrets?)null, (string?)null), (stored!.Status, stored.Secrets, stored.PrivateKeyHint));
+        Assert.Equal((MerchantAccountStatus.Disabled, (StoredCredentials?)null, (string?)null), (stored!.Status, stored.CollectCredentials, stored.Provider));
     }
 
     [Fact]
@@ -128,29 +147,16 @@ public class MerchantAccountCommandsTest
     }
 
     [Fact]
-    public async Task GetMerchantAccount_TenantWithoutAccountInARoutedCountry_AnswersItsProvider()
+    public async Task GetMerchantAccount_TenantWithoutAccount_AnswersItsCountryWithoutGateway()
     {
-        // Arrange: a tenant created before collection accounts existed, in a country that has a provider.
+        // Arrange: a tenant created before collection accounts existed.
         stored = null;
 
         // Act
         var dto = await QueryHandler(TenantIn("CO")).Handle(new GetMerchantAccountQuery(TestData.Tenant), CancellationToken.None);
 
         // Assert
-        Assert.Equal("Wompi", dto.Provider);
-    }
-
-    [Fact]
-    public async Task GetMerchantAccount_TenantWithoutAccountInACountryWithoutProvider_AnswersNoProvider()
-    {
-        // Arrange
-        stored = null;
-
-        // Act
-        var dto = await QueryHandler(TenantIn("PE")).Handle(new GetMerchantAccountQuery(TestData.Tenant), CancellationToken.None);
-
-        // Assert
-        Assert.Null(dto.Provider);
+        Assert.Equal(("CO", (string?)null), (dto.Country, dto.Provider));
     }
 
     [Fact]
@@ -166,42 +172,38 @@ public class MerchantAccountCommandsTest
         var dto = await QueryHandler(tenant).Handle(new GetMerchantAccountQuery(TestData.Tenant), CancellationToken.None);
 
         // Assert
-        Assert.Equal("Wompi", dto.Provider);
+        Assert.Equal("CO", dto.Country);
         tenant.Verify(x => x.SetAsync(TestData.Tenant, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public void MerchantAccountDto_LiveAccountWhileTheConfigurationSaysSandbox_ShowsProduction()
+    public async Task MerchantAccountDto_LiveAccount_ShowsProduction()
     {
         // Act
-        var dto = MerchantAccountDto.From(TestData.ActiveAccount(environment: MerchantAccountEnvironment.Production), Options().Value);
+        var dto = await Views().ViewAsync(TestData.ActiveAccount(environment: MerchantAccountEnvironment.Production), CancellationToken.None);
 
         // Assert
         Assert.Equal(MerchantAccountEnvironment.Production, dto.Environment);
     }
 
     [Fact]
-    public void MerchantAccountDto_AccountStoredWithoutEnvironment_ShowsTheConfiguredOne()
+    public async Task MerchantAccountDto_ConnectedPayouts_ShowsTheSourceAccountAndOnlyHints()
     {
-        // Arrange
-        var options = Options().Value;
-        options.Environment = MerchantAccountEnvironment.Production;
-
         // Act
-        var dto = MerchantAccountDto.From(TestData.AccountStoredWithoutEnvironment(), options);
+        var dto = await Views().ViewAsync(TestData.ActiveAccount(payoutsSourceAccountId: "WOMPI_ACCOUNT"), CancellationToken.None);
 
         // Assert
-        Assert.Equal(MerchantAccountEnvironment.Production, dto.Environment);
+        Assert.Equal(("WOMPI_ACCOUNT", "4321", (string?)null, true), (dto.PayoutsSourceAccount!.Id, dto.Credentials.Single(x => x.Key == "payoutsApiKey").Hint, dto.Credentials.Single(x => x.Key == "payoutsApiKey").Value, dto.PayoutsEnabled));
     }
 
     [Fact]
-    public void MerchantAccountDto_AccountWithoutKeys_ShowsNoEnvironment()
+    public async Task MerchantAccountDto_AccountWithoutKeys_ShowsNoEnvironmentNorUrls()
     {
         // Act
-        var dto = MerchantAccountDto.From(TestData.PendingAccount(), Options().Value);
+        var dto = await Views().ViewAsync(TestData.PendingAccount(), CancellationToken.None);
 
         // Assert
-        Assert.Null(dto.Environment);
+        Assert.Equal(((MerchantAccountEnvironment?)null, (string?)null, (string?)null), (dto.Environment, dto.EventsUrl, dto.PayoutsEventsUrl));
     }
 
     [Fact]
@@ -217,15 +219,11 @@ public class MerchantAccountCommandsTest
         Assert.Empty(leaking);
     }
 
-    private ConnectMerchantAccountCommandHandler ConnectHandler()
-    {
-        var tenant = new Mock<Security.Abstractions.ITenant>();
-        tenant.SetupGet(x => x.Country).Returns(Country.Create(Guid.NewGuid(), "Colombia", "CO", "COL", 170, "+57", "America/Bogota", CodeDesignPlus.Net.ValueObjects.Financial.Currency.Create(Guid.NewGuid(), "Peso colombiano", "COP", "$", 2, 170)));
+    private MerchantAccountViews Views() => new(TestData.Terms(), providers.Object, Options());
 
-        return new ConnectMerchantAccountCommandHandler(repository.Object, connector.Object, user.Object, tenant.Object, pubsub.Object, cache.Object, Options());
-    }
+    private ConnectMerchantAccountCommandHandler ConnectHandler() => new(repository.Object, connector.Object, Views(), user.Object, TenantIn("CO").Object, pubsub.Object, cache.Object);
 
-    private GetMerchantAccountQueryHandler QueryHandler(Mock<Security.Abstractions.ITenant> tenant) => new(repository.Object, user.Object, tenant.Object, Options());
+    private GetMerchantAccountQueryHandler QueryHandler(Mock<Security.Abstractions.ITenant> tenant) => new(repository.Object, user.Object, tenant.Object, Views());
 
     private static Mock<Security.Abstractions.ITenant> TenantIn(string alpha2)
     {
@@ -236,12 +234,11 @@ public class MerchantAccountCommandsTest
         return tenant;
     }
 
-    private static ConnectMerchantAccountCommand ConnectCommand() => new("pub_test_tenant", "prv_test_1111", "events_2222", "integrity_3333", null, null, null);
+    private static ConnectMerchantAccountCommand ConnectCommand() => new("Wompi", TestGateway.CollectInput());
 
     private static IOptions<PaymentProvidersOptions> Options() => Microsoft.Extensions.Options.Options.Create(new PaymentProvidersOptions
     {
-        Routing = new Dictionary<string, string> { ["CO"] = "Wompi" },
         DefaultReturnUrl = new Uri("https://www.example.com/return"),
-        EventsUrl = EventsUrl
+        EventsBaseUrl = EventsBaseUrl
     });
 }

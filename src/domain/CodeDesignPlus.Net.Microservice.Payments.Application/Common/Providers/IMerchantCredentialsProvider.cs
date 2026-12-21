@@ -3,18 +3,17 @@ using CodeDesignPlus.Net.Exceptions;
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 
 /// <summary>
-/// Validates the keys a tenant registers before they are stored.
+/// Validates against the gateway the collection credentials a tenant registers, before they are stored.
 /// </summary>
 public interface IMerchantCredentialsProvider : IPaymentProvider
 {
     /// <summary>
-    /// Checks the keys against the provider: the public key must name a merchant and the private key must be accepted.
+    /// Checks the collection credentials against the gateway: that they name a merchant and that the gateway accepts them.
     /// </summary>
-    /// <param name="publicKey">The merchant's public key.</param>
-    /// <param name="secrets">The merchant's secrets.</param>
+    /// <param name="credentials">The collection credentials in clear, already checked against the declaration.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether the keys work, their environment and the merchant's name.</returns>
-    Task<MerchantValidation> ValidateAsync(string publicKey, MerchantSecrets secrets, CancellationToken cancellationToken);
+    /// <returns>Whether the credentials work, their environment and the merchant's name.</returns>
+    Task<MerchantValidation> ValidateAsync(CredentialValues credentials, CancellationToken cancellationToken);
 }
 
 /// <summary>

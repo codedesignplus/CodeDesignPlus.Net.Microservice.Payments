@@ -58,6 +58,15 @@ public interface IWompiClient
     Task<IReadOnlyList<WompiBank>> GetBanksAsync(MerchantCredentials credentials, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The accounts «Pagos a terceros» can pay from, asked in one environment with the payouts credentials.
+    /// </summary>
+    /// <param name="environment">The environment whose API is asked.</param>
+    /// <param name="credentials">The payouts credentials in clear.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts, or null when that environment rejects the credentials.</returns>
+    Task<IReadOnlyList<WompiPayoutAccount>?> GetPayoutAccountsAsync(MerchantAccountEnvironment environment, CredentialValues credentials, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The settlements of the merchant created between two days, every page (<c>GET /disbursements</c>, not documented;
     /// Kappali pendings/755).
     /// </summary>
@@ -227,6 +236,29 @@ public sealed class WompiClient(IHttpClientFactory httpClientFactory, IOptions<W
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<WompiPayoutAccount>?> GetPayoutAccountsAsync(MerchantAccountEnvironment environment, CredentialValues credentials, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Get, Payouts(environment, "accounts"));
+
+        AddPayoutsHeaders(message, credentials);
+
+        using var response = await SendAsync(message, cancellationToken);
+
+        await EnsureAvailableAsync(response, cancellationToken);
+
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return null;
+        }
+
+        InfrastructureGuard.IsFalse(response.IsSuccessStatusCode, Errors.PaymentGatewayRejectedTheRequest);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        return JsonSerializer.Deserialize<WompiResponse<List<WompiPayoutAccount>>>(body)?.Data ?? [];
+    }
+
+    /// <inheritdoc/>
     public Task<IReadOnlyList<WompiDisbursement>> GetDisbursementsAsync(string privateKey, LocalDate from, LocalDate until, CancellationToken cancellationToken)
         => GetAllPagesAsync<WompiDisbursement>(privateKey, "disbursements", from, until, cancellationToken);
 
@@ -308,21 +340,25 @@ public sealed class WompiClient(IHttpClientFactory httpClientFactory, IOptions<W
         return Combine(root, path);
     }
 
-    private Uri Payouts(MerchantCredentials credentials, string path)
+    private Uri Payouts(MerchantCredentials credentials, string path) => Payouts(credentials.Environment, path);
+
+    private Uri Payouts(MerchantAccountEnvironment environment, string path)
     {
-        var root = credentials.Environment == MerchantAccountEnvironment.Production ? options.Value.PayoutsProductionUrl : options.Value.PayoutsSandboxUrl;
+        var root = environment == MerchantAccountEnvironment.Production ? options.Value.PayoutsProductionUrl : options.Value.PayoutsSandboxUrl;
 
         return Combine(root, path);
     }
 
     private static Uri Combine(Uri root, string path) => new($"{root.ToString().TrimEnd('/')}/{path}");
 
-    private static void AddPayoutsHeaders(HttpRequestMessage message, MerchantCredentials credentials)
-    {
-        InfrastructureGuard.IsFalse(credentials.Secrets.HasPayouts, Errors.PaymentProviderKeyIsNotRecognized);
+    private static void AddPayoutsHeaders(HttpRequestMessage message, MerchantCredentials credentials) => AddPayoutsHeaders(message, credentials.Values);
 
-        message.Headers.Add("user-principal-id", credentials.Secrets.PayoutsPrincipalId);
-        message.Headers.Add("x-api-key", credentials.Secrets.PayoutsApiKey);
+    private static void AddPayoutsHeaders(HttpRequestMessage message, CredentialValues credentials)
+    {
+        InfrastructureGuard.IsFalse(credentials.Has(WompiCredentialKeys.PayoutsUserPrincipalId, WompiCredentialKeys.PayoutsApiKey), Errors.PaymentProviderKeyIsNotRecognized);
+
+        message.Headers.Add("user-principal-id", credentials.Find(WompiCredentialKeys.PayoutsUserPrincipalId));
+        message.Headers.Add("x-api-key", credentials.Find(WompiCredentialKeys.PayoutsApiKey));
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

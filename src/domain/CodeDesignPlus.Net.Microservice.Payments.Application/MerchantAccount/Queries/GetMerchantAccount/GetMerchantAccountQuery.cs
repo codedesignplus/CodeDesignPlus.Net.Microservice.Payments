@@ -1,6 +1,4 @@
-using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
-using Microsoft.Extensions.Options;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Queries.GetMerchantAccount;
 
@@ -19,15 +17,14 @@ public class GetMerchantAccountQueryValidator : AbstractValidator<GetMerchantAcc
 }
 
 /// <summary>
-/// Answers a tenant without an account with the provider its country is routed to, the same one the account would get
-/// when created: an empty provider then means only that no provider serves the country, not that the tenant predates
-/// collection accounts.
+/// Answers a tenant without an account as waiting for its gateway, with its country: the gateways it can connect are the
+/// ones of the catalog for that country.
 /// </summary>
 /// <remarks>
 /// The country comes from the tenant context the security middleware loads from the tenant directory. A call without
 /// that tenant in its header (a worker over gRPC) loads it here from the same directory.
 /// </remarks>
-public class GetMerchantAccountQueryHandler(IMerchantAccountRepository repository, IUserContext user, Security.Abstractions.ITenant tenantContext, IOptions<PaymentProvidersOptions> options) : IQueryHandler<GetMerchantAccountQuery, MerchantAccountDto>
+public class GetMerchantAccountQueryHandler(IMerchantAccountRepository repository, IUserContext user, Security.Abstractions.ITenant tenantContext, IMerchantAccountViews views) : IQueryHandler<GetMerchantAccountQuery, MerchantAccountDto>
 {
     public async ValueTask<MerchantAccountDto> Handle(GetMerchantAccountQuery request, CancellationToken cancellationToken)
     {
@@ -38,12 +35,12 @@ public class GetMerchantAccountQueryHandler(IMerchantAccountRepository repositor
 
         if (account is not null)
         {
-            return MerchantAccountDto.From(account, options.Value);
+            return await views.ViewAsync(account, cancellationToken);
         }
 
         var country = await CountryOfAsync(request.Tenant, cancellationToken);
 
-        return MerchantAccountDto.Pending(request.Tenant, options.Value.ProviderFor(country), options.Value);
+        return MerchantAccountDto.Pending(request.Tenant, country);
     }
 
     private async Task<string?> CountryOfAsync(Guid tenant, CancellationToken cancellationToken)

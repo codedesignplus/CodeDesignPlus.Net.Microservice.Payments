@@ -174,12 +174,18 @@
     "367": "The general rate of the provider fee is required.",
     "368": "Each rate by payment method needs its payment method.",
     "369": "The refund id is required.",
-    "370": "Only a succeeded payment can be refunded."
-,
+    "370": "Only a succeeded payment can be refunded.",
     "373": "The minimum to pay online cannot be lower than the minimum the payment gateway accepts.",
     "374": "The minimum to pay online must be greater than zero.",
     "375": "The provider of the settlement is required.",
     "376": "The provider's id of the settlement is required.",
-    "377": "A settlement is recorded only with at least one payment of this service."
+    "377": "A settlement is recorded only with at least one payment of this service.",
+    "381": "The gateway of a connected account does not change when its keys are replaced: disconnect it and connect it to the other gateway.",
+    "382": "Choose the gateway account the payouts to third parties are paid from.",
+    "383": "The collection account does not have payouts to third parties connected.",
+    "384": "The identifier of the gateway in the catalog is required.",
+    "385": "The minimums of the gateway must be greater than zero.",
+    "386": "Every amount of the gateway in the catalog must be in the currency of its entry.",
+    "387": "The instructions link must be a complete https address."
   }
 }

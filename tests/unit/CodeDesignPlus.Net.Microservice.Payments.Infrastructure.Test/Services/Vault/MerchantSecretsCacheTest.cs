@@ -11,7 +11,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Test.Services.
 public class MerchantSecretsCacheTest
 {
     private static readonly Guid Account = Guid.NewGuid();
-    private static readonly MerchantSecrets Secrets = new("prv", "evt", "int", null, null);
+    private static readonly CredentialValues Secrets = new(new Dictionary<string, string> { ["privateKey"] = "prv", ["eventsSecret"] = "evt", ["integritySecret"] = "int" });
 
     private readonly MerchantSecretsCache cache = new(new MemoryCache(new MemoryCacheOptions()), Options.Create(new PaymentProvidersOptions()));
 
@@ -48,7 +48,7 @@ public class MerchantSecretsCacheTest
         cache.Set(Account, 3, Secrets);
 
         // Act
-        cache.Set(Account, 4, Secrets with { PrivateKey = "prv2" });
+        cache.Set(Account, 4, new CredentialValues(new Dictionary<string, string> { ["privateKey"] = "prv2" }));
 
         // Assert
         Assert.Null(cache.Get(Account, 3));

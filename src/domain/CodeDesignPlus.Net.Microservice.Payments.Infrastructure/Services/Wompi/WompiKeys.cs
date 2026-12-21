@@ -92,8 +92,23 @@ public static class WompiKeys
     /// <param name="body">The event as it arrived.</param>
     /// <param name="eventsSecret">The events secret of the merchant the event claims to come from.</param>
     /// <returns>Whether the checksum matches.</returns>
-    public static bool IsAuthenticEvent(string body, string eventsSecret)
+    public static bool IsAuthenticEvent(string body, string eventsSecret) => IsAuthenticEvent(body, eventsSecret, null);
+
+    /// <summary>
+    /// Checks the checksum of an event against the one Wompi also sends in a header: the payouts events carry it in
+    /// <c>X-Event-Checksum</c> as well as in <c>signature.checksum</c>, computed the same way.
+    /// </summary>
+    /// <param name="body">The event as it arrived.</param>
+    /// <param name="eventsSecret">The events secret of the merchant the event claims to come from.</param>
+    /// <param name="checksumHeader">The checksum of the header; when empty, the one of the body is checked.</param>
+    /// <returns>Whether the checksum matches.</returns>
+    public static bool IsAuthenticEvent(string body, string eventsSecret, string? checksumHeader)
     {
+        if (string.IsNullOrEmpty(eventsSecret))
+        {
+            return false;
+        }
+
         var root = Parse(body);
 
         if (root is null)
@@ -102,7 +117,7 @@ public static class WompiKeys
         }
 
         var properties = root.SelectToken("signature.properties") as JArray;
-        var checksum = root.SelectToken("signature.checksum")?.Value<string>();
+        var checksum = string.IsNullOrWhiteSpace(checksumHeader) ? root.SelectToken("signature.checksum")?.Value<string>() : checksumHeader.Trim();
         var timestamp = root["timestamp"];
         var data = root["data"];
 

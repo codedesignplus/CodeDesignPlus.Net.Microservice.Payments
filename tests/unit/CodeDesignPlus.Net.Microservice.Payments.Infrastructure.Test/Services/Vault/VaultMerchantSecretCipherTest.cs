@@ -1,7 +1,6 @@
 using CodeDesignPlus.Net.Exceptions;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
-using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.Vault;
 using CodeDesignPlus.Net.Vault.Abstractions;
 using CodeDesignPlus.Net.Vault.Abstractions.Options;
@@ -18,6 +17,8 @@ public class VaultMerchantSecretCipherTest
     private static readonly Guid Tenant = Guid.Parse("bb000000-0000-4000-8000-000000000002");
     private static readonly string Context = $"payments-merchant:{Tenant}";
 
+    private static readonly Dictionary<string, string> Collect = new() { ["privateKey"] = "prv", ["eventsSecret"] = "evt", ["integritySecret"] = "int" };
+
     private readonly Mock<IVaultTransit> transit = new();
 
     [Fact]
@@ -27,7 +28,7 @@ public class VaultMerchantSecretCipherTest
         transit.Setup(x => x.EncryptAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<string>())).ReturnsAsync(["c1", "c2", "c3"]);
 
         // Act
-        await Cipher().SealAsync(Tenant, new MerchantSecrets("prv", "evt", "int", null, null), CancellationToken.None);
+        await Cipher().SealAsync(Tenant, Collect, CancellationToken.None);
 
         // Assert
         transit.Verify(x => x.EncryptAsync(KeyName, It.Is<List<string>>(plain => plain.SequenceEqual(new[] { "prv", "evt", "int" })), Context), Times.Once);
@@ -40,7 +41,7 @@ public class VaultMerchantSecretCipherTest
         transit.Setup(x => x.EncryptAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<string>())).ReturnsAsync(["c1", "c2", "c3"]);
 
         // Act
-        await Cipher().SealAsync(Tenant, new MerchantSecrets("prv", "evt", "int", null, null), CancellationToken.None);
+        await Cipher().SealAsync(Tenant, Collect, CancellationToken.None);
 
         // Assert
         transit.Verify(x => x.EncryptAsync(It.IsAny<List<string>>(), It.IsAny<string>()), Times.Never);
@@ -53,10 +54,10 @@ public class VaultMerchantSecretCipherTest
         transit.Setup(x => x.EncryptAsync(KeyName, It.IsAny<List<string>>(), Context)).ReturnsAsync(["c1", "c2", "c3", "c4", "c5"]);
 
         // Act
-        var sealedSecrets = await Cipher().SealAsync(Tenant, new MerchantSecrets("prv", "evt", "int", "principal", "api"), CancellationToken.None);
+        var sealedSecrets = await Cipher().SealAsync(Tenant, new Dictionary<string, string>(Collect) { ["payoutsUserPrincipalId"] = "principal", ["payoutsApiKey"] = "api" }, CancellationToken.None);
 
         // Assert
-        Assert.Equal(new SealedSecrets("c1", "c2", "c3", "c4", "c5"), sealedSecrets);
+        Assert.Equal(("c1", "c3", "c5"), (sealedSecrets["privateKey"], sealedSecrets["integritySecret"], sealedSecrets["payoutsApiKey"]));
     }
 
     [Fact]
@@ -66,10 +67,11 @@ public class VaultMerchantSecretCipherTest
         transit.Setup(x => x.DecryptAsync(KeyName, It.IsAny<List<string>>(), Context)).ReturnsAsync(["prv", "evt", "int"]);
 
         // Act
-        var secrets = await Cipher().OpenAsync(Tenant, new SealedSecrets("c1", "c2", "c3", null, null), CancellationToken.None);
+        var secrets = await Cipher().OpenAsync(Tenant, Sealed(), CancellationToken.None);
 
         // Assert
-        Assert.Equal(("prv", "evt", "int", false), (secrets.PrivateKey, secrets.EventsSecret, secrets.IntegritySecret, secrets.HasPayouts));
+        Assert.Equal(("prv", "evt", "int"), (secrets.Find("privateKey"), secrets.Find("eventsSecret"), secrets.Find("integritySecret")));
+        transit.Verify(x => x.DecryptAsync(KeyName, It.IsAny<List<string>>(), Context), Times.Once);
     }
 
     [Fact]
@@ -79,7 +81,7 @@ public class VaultMerchantSecretCipherTest
         transit.Setup(x => x.DecryptAsync(It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<string>())).ThrowsAsync(new HttpRequestException("connection refused"));
 
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Cipher().OpenAsync(Tenant, new SealedSecrets("c1", "c2", "c3", null, null), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Cipher().OpenAsync(Tenant, Sealed(), CancellationToken.None));
 
         // Assert
         Assert.Equal((Errors.MerchantSecretsVaultIsUnavailable.Code, true), (exception.Code, CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services.TransientFailures.IsTransient(exception)));
@@ -89,11 +91,24 @@ public class VaultMerchantSecretCipherTest
     public async Task SealAsync_ContextNotConfigured_Throws()
     {
         // Act
-        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Cipher(contexts: []).SealAsync(Tenant, new MerchantSecrets("prv", "evt", "int", null, null), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CodeDesignPlusException>(() => Cipher(contexts: []).SealAsync(Tenant, Collect, CancellationToken.None));
 
         // Assert
         Assert.Equal(Errors.MerchantSecretContextIsNotConfigured.Code, exception.Code);
     }
+
+    [Fact]
+    public async Task SealAsync_NoSecret_NeverCallsTheVault()
+    {
+        // Act
+        var sealedSecrets = await Cipher().SealAsync(Tenant, new Dictionary<string, string>(), CancellationToken.None);
+
+        // Assert
+        Assert.Empty(sealedSecrets);
+        transit.VerifyNoOtherCalls();
+    }
+
+    private static Dictionary<string, string> Sealed() => new() { ["privateKey"] = "c1", ["eventsSecret"] = "c2", ["integritySecret"] = "c3" };
 
     private VaultMerchantSecretCipher Cipher(Dictionary<string, string>? contexts = null)
     {

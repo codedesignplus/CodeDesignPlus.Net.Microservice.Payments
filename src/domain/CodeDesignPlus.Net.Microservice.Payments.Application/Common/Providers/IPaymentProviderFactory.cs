@@ -42,4 +42,24 @@ public interface IPaymentProviderFactory
     /// <param name="provider">The provider code.</param>
     /// <returns>The adapter that reads the settlements of that provider, or null when it has none.</returns>
     ISettlementProvider? FindSettlements(string provider);
+
+    /// <summary>
+    /// Every gateway this service has an adapter for.
+    /// </summary>
+    /// <returns>The gateways, by code.</returns>
+    IReadOnlyList<IPaymentGateway> GetGateways();
+
+    /// <summary>
+    /// The gateway of a code.
+    /// </summary>
+    /// <param name="provider">The gateway code.</param>
+    /// <returns>The gateway, or null when no adapter serves it.</returns>
+    IPaymentGateway? FindGateway(string? provider);
+
+    /// <summary>
+    /// What a gateway can do: the capabilities its adapter implements.
+    /// </summary>
+    /// <param name="provider">The gateway code.</param>
+    /// <returns>The capabilities; empty when no adapter serves it.</returns>
+    IReadOnlyList<PaymentGatewayCapability> CapabilitiesOf(string? provider);
 }

@@ -155,19 +155,22 @@ public class MerchantAccountHealthTest
     private Task<CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects.MerchantAccountDto> Validate(MerchantValidation validation)
     {
         var cipher = new Mock<IMerchantSecretCipher>();
-        cipher.Setup(x => x.OpenAsync(TestData.Tenant, It.IsAny<CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects.SealedSecrets>(), It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
+        cipher.Setup(x => x.OpenAsync(TestData.Tenant, It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Secrets());
 
         var validator = new Mock<IMerchantCredentialsProvider>();
-        validator.Setup(x => x.ValidateAsync("pub_test_tenant", It.IsAny<MerchantSecrets>(), It.IsAny<CancellationToken>())).ReturnsAsync(validation);
+        validator.Setup(x => x.ValidateAsync(It.Is<CredentialValues>(values => values.Find("publicKey") == "pub_test_tenant" && values.Find("privateKey") == "prv_test_tenant"), It.IsAny<CancellationToken>())).ReturnsAsync(validation);
 
         var providers = new Mock<IPaymentProviderFactory>();
         providers.Setup(x => x.GetCredentials("Wompi")).Returns(validator.Object);
+        providers.Setup(x => x.CapabilitiesOf(It.IsAny<string?>())).Returns([]);
 
         var user = new Mock<IUserContext>();
         user.SetupGet(x => x.Tenant).Returns(TestData.Tenant);
         user.SetupGet(x => x.IdUser).Returns(TestData.User);
 
-        var handler = new ValidateMerchantAccountCommandHandler(repository.Object, cipher.Object, cache.Object, providers.Object, user.Object, pubsub.Object, Options());
+        var views = new CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.MerchantAccountViews(TestData.Terms(), providers.Object, Options());
+
+        var handler = new ValidateMerchantAccountCommandHandler(repository.Object, cipher.Object, cache.Object, providers.Object, user.Object, pubsub.Object, views);
 
         return handler.Handle(new ValidateMerchantAccountCommand(), CancellationToken.None).AsTask();
     }
@@ -176,6 +179,6 @@ public class MerchantAccountHealthTest
     {
         InvalidateAfterRejections = 3,
         DefaultReturnUrl = new Uri("https://www.example.com/return"),
-        EventsUrl = new Uri("https://www.example.com/notify/wompi")
+        EventsBaseUrl = new Uri("https://www.example.com/notify/")
     });
 }

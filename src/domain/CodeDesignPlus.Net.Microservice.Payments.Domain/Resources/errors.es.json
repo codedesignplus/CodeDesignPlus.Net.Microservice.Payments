@@ -174,12 +174,18 @@
     "367": "La tarifa general del proveedor es obligatoria.",
     "368": "Cada tarifa por medio de pago necesita su medio de pago.",
     "369": "El identificador del reembolso es obligatorio.",
-    "370": "Solo se puede reembolsar un pago aprobado."
-,
+    "370": "Solo se puede reembolsar un pago aprobado.",
     "373": "El mínimo para pagar en línea no puede ser menor que el mínimo que acepta la pasarela.",
     "374": "El mínimo para pagar en línea debe ser mayor que cero.",
     "375": "El proveedor del giro es obligatorio.",
     "376": "El identificador del giro en el proveedor es obligatorio.",
-    "377": "Un giro solo se registra con al menos un pago de este servicio."
+    "377": "Un giro solo se registra con al menos un pago de este servicio.",
+    "381": "La pasarela de una cuenta conectada no cambia al reemplazar las llaves: desconéctala y conéctala con la otra pasarela.",
+    "382": "Elige la cuenta de la pasarela desde la que salen los pagos a terceros.",
+    "383": "La cuenta de recaudo no tiene conectados los pagos a terceros.",
+    "384": "El identificador de la pasarela en el catálogo es obligatorio.",
+    "385": "Los mínimos de la pasarela deben ser mayores que cero.",
+    "386": "Todos los valores de la pasarela en el catálogo deben estar en la moneda de su país.",
+    "387": "El enlace de instrucciones debe ser una dirección https completa."
   }
 }

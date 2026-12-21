@@ -75,6 +75,11 @@ public static class MapsterConfigPayment
                 FeeSource = src.FeeSource
             });
 
+        // The catalog of gateways by country (pendings/792): the view is built field by field by the DTO itself.
+        TypeAdapterConfig<PaymentGatewayCountryAggregate, PaymentGatewayCountry.DataTransferObjects.PaymentGatewayCountryDto>
+            .NewConfig()
+            .MapWith(src => PaymentGatewayCountry.DataTransferObjects.PaymentGatewayCountryDto.From(src));
+
         TypeAdapterConfig<SavedCardAggregate, SavedCardDto>
             .NewConfig()
             .MapWith(src => new SavedCardDto

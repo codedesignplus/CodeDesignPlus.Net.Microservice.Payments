@@ -1,0 +1,16 @@
+[
+  {
+    "Gateway": "Wompi",
+    "Country": "CO",
+    "Currency": "COP",
+    "IsOffered": true,
+    "CollectFee": { "RateBasisPoints": 265, "FixedAmountMinor": 70000, "TaxRateBasisPoints": 1900 },
+    "CollectFeesByPaymentMethod": [
+      { "PaymentMethodType": "BANCOLOMBIA_QR", "Rate": { "RateBasisPoints": 100, "FixedAmountMinor": 0, "TaxRateBasisPoints": 1900 } }
+    ],
+    "PayoutFee": { "RateBasisPoints": 40, "FixedAmountMinor": 184900, "TaxRateBasisPoints": 1900 },
+    "MinimumCollectAmountMinor": 150000,
+    "MinimumPayoutAmountMinor": 100,
+    "InstructionsUrl": "https://docs.wompi.co/docs/colombia/inicio-rapido/"
+  }
+]

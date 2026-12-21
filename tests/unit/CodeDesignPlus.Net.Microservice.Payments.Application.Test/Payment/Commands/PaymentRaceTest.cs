@@ -119,7 +119,7 @@ public class PaymentRaceTest
 
     private Task<PaymentStatusDto> Refresh()
     {
-        var options = Options.Create(new PaymentProvidersOptions { CheckoutLifetime = TimeSpan.FromMinutes(15), CheckoutExpirationGrace = Grace, DefaultReturnUrl = new Uri("https://www.example.com/return"), EventsUrl = new Uri("https://www.example.com/notify/wompi") });
+        var options = Options.Create(new PaymentProvidersOptions { CheckoutLifetime = TimeSpan.FromMinutes(15), CheckoutExpirationGrace = Grace, DefaultReturnUrl = new Uri("https://www.example.com/return"), EventsBaseUrl = new Uri("https://www.example.com/notify/") });
 
         var handler = new RefreshPaymentStatusCommandHandler(store.Repository.Object, Mock.Of<IUserContext>(), providers.Object, resolver.Object, Mock.Of<IMerchantAccountHealth>(), Mock.Of<IMediator>(), pubsub.Object, options, Mock.Of<ILogger<RefreshPaymentStatusCommandHandler>>());
 
