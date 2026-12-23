@@ -26,6 +26,12 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Settlement.Comman
 /// A settlement is recorded once (<see cref="SettlementAggregate.IdFor"/>) and then announced. An account that fails does
 /// not stop the rest, but the run throws at the end if any did, so the job panel shows it.
 /// </para>
+/// <para>
+/// When the account pays its payouts out of the gateway's own wallet (<see cref="PayoutsSourceAccountKind.GatewayWallet"/>),
+/// the collected money lands in that wallet and a settlement only moves it there from what the gateway is still settling: it is
+/// recorded but not announced, because it is no transfer to the bank (Kappali pendings/660, B3.0). The provider does not say
+/// it: the listing names the merchant's bank account either way, so it is decided by how the account is connected.
+/// </para>
 /// </remarks>
 public class SyncSettlementsCommandHandler(IMerchantAccountRepository accounts, IPaymentRepository payments, ISettlementRepository settlements, IMerchantCredentialsResolver credentials, IPaymentProviderFactory providers, IPubSub pubsub, IOptions<PaymentProvidersOptions> options, ILogger<SyncSettlementsCommandHandler> logger) : ICommandHandler<SyncSettlementsCommand>
 {
@@ -145,7 +151,11 @@ public class SyncSettlementsCommandHandler(IMerchantAccountRepository accounts, 
             return false;
         }
 
-        var aggregate = SettlementAggregate.RecordPaidOut(account.Tenant, provider.Code, settlement.Id, settlement.PaidAt, content.Amount, settlement.BankAccountType, settlement.BankAccountLast4, settled);
+        var keptInWallet = account.PayoutsSourceAccount?.Kind == PayoutsSourceAccountKind.GatewayWallet;
+
+        var aggregate = keptInWallet
+            ? SettlementAggregate.RecordKeptInGatewayWallet(account.Tenant, provider.Code, settlement.Id, settlement.PaidAt, content.Amount, settlement.BankAccountType, settlement.BankAccountLast4, settled)
+            : SettlementAggregate.RecordPaidOut(account.Tenant, provider.Code, settlement.Id, settlement.PaidAt, content.Amount, settlement.BankAccountType, settlement.BankAccountLast4, settled);
 
         // Saved before it is announced (rule 23): a second run finds it and does not announce it twice.
         if (!await settlements.CreateIfAbsentAsync(aggregate, cancellationToken))
@@ -155,7 +165,7 @@ public class SyncSettlementsCommandHandler(IMerchantAccountRepository accounts, 
 
         await pubsub.PublishAsync(aggregate.GetAndClearEvents(), cancellationToken);
 
-        logger.LogInformation("Settlement {Settlement} of tenant {Tenant} at {Provider} recorded: {Amount} {Currency}, {Payments} payment(s).", settlement.Id, account.Tenant, provider.Code, content.Amount.Amount, content.Amount.Currency, settled.Count);
+        logger.LogInformation("Settlement {Settlement} of tenant {Tenant} at {Provider} recorded ({Destination}): {Amount} {Currency}, {Payments} payment(s).", settlement.Id, account.Tenant, provider.Code, aggregate.Destination, content.Amount.Amount, content.Amount.Currency, settled.Count);
 
         return true;
     }

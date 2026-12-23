@@ -1,11 +1,13 @@
 using CodeDesignPlus.Net.ValueObjects.Financial;
+using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Domain;
 
 /// <summary>
-/// A settlement the provider paid out of a tenant's merchant account to its bank account: one transfer that groups the net
-/// of one or more collected payments (Kappali pendings/755).
+/// A settlement the provider paid out of a tenant's merchant account: one transfer that groups the net of one or more collected
+/// payments (Kappali pendings/755). It reaches the tenant's bank account or, when the tenant pays out of the gateway's own
+/// wallet, only moves the money into that wallet (<see cref="Destination"/>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -70,6 +72,14 @@ public class SettlementAggregate(Guid id) : AggregateRootBase(id)
     public List<SettledPayment> Payments { get; private set; } = [];
 
     /// <summary>
+    /// Where the money went. Null in the settlements recorded before it existed, which all went to the bank: they were announced.
+    /// </summary>
+    /// <remarks>
+    /// Not in the constructor (rule 31): the stored settlements do not have it.
+    /// </remarks>
+    public SettlementDestination? Destination { get; private set; }
+
+    /// <summary>
     /// The id of a settlement: always the same for the same tenant, provider and settlement.
     /// </summary>
     /// <param name="tenant">The tenant whose account was paid out.</param>
@@ -92,6 +102,39 @@ public class SettlementAggregate(Guid id) : AggregateRootBase(id)
     /// <returns>The settlement, with its <see cref="SettlementPaidOutDomainEvent"/>.</returns>
     public static SettlementAggregate RecordPaidOut(Guid tenant, string provider, string providerSettlementId, Instant paidAt, Money amount, string? bankAccountType, string? bankAccountLast4, IReadOnlyList<SettledPayment> payments)
     {
+        var aggregate = Build(tenant, provider, providerSettlementId, paidAt, amount, bankAccountType, bankAccountLast4, payments, SettlementDestination.BankAccount);
+
+        aggregate.AddEvent(SettlementPaidOutDomainEvent.Create(aggregate.Id, tenant, provider, providerSettlementId, paidAt, amount, aggregate.BankAccountType, aggregate.BankAccountLast4, aggregate.Payments));
+
+        return aggregate;
+    }
+
+    /// <summary>
+    /// Records a settlement that only moved the collected money into the gateway's own wallet of the tenant, the one its payouts
+    /// leave from. It is not announced: the money never left the gateway, so it is not a transfer to the bank (Kappali
+    /// pendings/660, B3.0).
+    /// </summary>
+    /// <remarks>
+    /// With Wompi and the automatic settlement turned off, the listing of settlements names the bank account all the same
+    /// (settlement 4245594 of 22-dec-2026, «account ending in 6062»), while the money stayed in the Wompi Cuenta and paid a
+    /// supplier from there.
+    /// </remarks>
+    /// <param name="tenant">The tenant whose account was paid out.</param>
+    /// <param name="provider">The provider's code.</param>
+    /// <param name="providerSettlementId">The provider's id of the settlement.</param>
+    /// <param name="paidAt">When the provider paid it out.</param>
+    /// <param name="amount">The whole transfer.</param>
+    /// <param name="bankAccountType">Type of the bank account the provider named, when known.</param>
+    /// <param name="bankAccountLast4">Last four digits of the bank account the provider named, when known.</param>
+    /// <param name="payments">The payments of this service it carried; at least one.</param>
+    /// <returns>The settlement, without events.</returns>
+    public static SettlementAggregate RecordKeptInGatewayWallet(Guid tenant, string provider, string providerSettlementId, Instant paidAt, Money amount, string? bankAccountType, string? bankAccountLast4, IReadOnlyList<SettledPayment> payments)
+    {
+        return Build(tenant, provider, providerSettlementId, paidAt, amount, bankAccountType, bankAccountLast4, payments, SettlementDestination.GatewayWallet);
+    }
+
+    private static SettlementAggregate Build(Guid tenant, string provider, string providerSettlementId, Instant paidAt, Money amount, string? bankAccountType, string? bankAccountLast4, IReadOnlyList<SettledPayment> payments, SettlementDestination destination)
+    {
         DomainGuard.GuidIsEmpty(tenant, Errors.MerchantAccountTenantCannotBeEmpty);
         DomainGuard.IsNullOrEmpty(provider, Errors.SettlementProviderIsRequired);
         DomainGuard.IsNullOrEmpty(providerSettlementId, Errors.SettlementProviderIdIsRequired);
@@ -110,12 +153,11 @@ public class SettlementAggregate(Guid id) : AggregateRootBase(id)
             BankAccountType = string.IsNullOrWhiteSpace(bankAccountType) ? null : bankAccountType,
             BankAccountLast4 = string.IsNullOrWhiteSpace(bankAccountLast4) ? null : bankAccountLast4,
             Payments = [.. payments!],
+            Destination = destination,
             IsActive = true,
             CreatedBy = CodeDesignPlus.Net.Core.Abstractions.Users.SystemUser.Id,
             CreatedAt = SystemClock.Instance.GetCurrentInstant()
         };
-
-        aggregate.AddEvent(SettlementPaidOutDomainEvent.Create(id, tenant, provider, providerSettlementId, paidAt, amount, aggregate.BankAccountType, aggregate.BankAccountLast4, aggregate.Payments));
 
         return aggregate;
     }

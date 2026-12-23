@@ -4,6 +4,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Providers;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Settlement.Commands.SyncSettlements;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Test.Common;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.DomainEvents;
+using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -97,6 +98,58 @@ public class SyncSettlementsCommandHandlerTest
 
         Assert.Equal(["tx-own"], announced.Payments.Select(x => x.ProviderTransactionId));
         provider.Verify(x => x.GetBreakdownAsync(It.IsAny<MerchantCredentials>(), "tx-license", It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// With the payouts paid out of the gateway's wallet, a settlement only moved the collected money into that wallet: it is
+    /// recorded as such and not announced as a transfer to the bank. The case of 22-dec-2026 in Conjunto Prueba Giros: settlement
+    /// 4245594 of $8.851,65 named the account ending in 6062 while the money stayed in the Wompi Cuenta (pendings/660, B3.0).
+    /// </summary>
+    [Fact]
+    public async Task Handle_PayoutsFromGatewayWallet_RecordsTheSettlementWithoutAnnouncingIt()
+    {
+        // Arrange
+        var wallet = TestData.ActiveAccount("WOMPI_ACCOUNT");
+        SettlementAggregate? recorded = null;
+
+        accounts.Setup(x => x.GetActiveAsync(It.IsAny<CancellationToken>())).ReturnsAsync([wallet]);
+        credentials.Setup(x => x.ForAccountAsync(wallet, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Credentials());
+        settlements
+            .Setup(x => x.CreateIfAbsentAsync(It.IsAny<SettlementAggregate>(), It.IsAny<CancellationToken>()))
+            .Callback<SettlementAggregate, CancellationToken>((settlement, _) => recorded = settlement)
+            .ReturnsAsync(true);
+        Settlements(new ProviderSettlement("4245594", true, CreatedAt, PaidAt, "SAVINGS", "6062"));
+        Content(("1584063-1793277348-41424", own.Id.ToString()));
+        payments.Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([own]);
+
+        // Act
+        await Handler().Handle(new SyncSettlementsCommand(), CancellationToken.None);
+
+        // Assert
+        Assert.Equal((SettlementDestination.GatewayWallet, 0), (recorded?.Destination, published.Count));
+    }
+
+    /// <summary>
+    /// With the payouts paid out of a bank account registered at the gateway, the collected money is not in a wallet of the
+    /// gateway: the settlement went to the bank and is announced.
+    /// </summary>
+    [Fact]
+    public async Task Handle_PayoutsFromBankAccount_AnnouncesTheSettlement()
+    {
+        // Arrange
+        var bank = TestData.ActiveAccount("bank-account-1");
+
+        accounts.Setup(x => x.GetActiveAsync(It.IsAny<CancellationToken>())).ReturnsAsync([bank]);
+        credentials.Setup(x => x.ForAccountAsync(bank, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Credentials());
+        Settlements(Paid());
+        Content(("1584063-1793277348-41424", own.Id.ToString()));
+        payments.Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([own]);
+
+        // Act
+        await Handler().Handle(new SyncSettlementsCommand(), CancellationToken.None);
+
+        // Assert
+        Assert.IsType<SettlementPaidOutDomainEvent>(Assert.Single(published));
     }
 
     /// <summary>

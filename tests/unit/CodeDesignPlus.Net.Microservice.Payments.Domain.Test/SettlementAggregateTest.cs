@@ -1,4 +1,5 @@
 using CodeDesignPlus.Net.Microservice.Payments.Domain;
+using CodeDesignPlus.Net.Microservice.Payments.Domain.Enums;
 using CodeDesignPlus.Net.Microservice.Payments.Domain.ValueObjects;
 using CodeDesignPlus.Net.ValueObjects.Financial;
 using Xunit;
@@ -52,6 +53,33 @@ public class SettlementAggregateTest
 
         // Assert
         Assert.Equal(Errors.SettlementWithoutPayments.GetCode(), Assert.IsType<CodeDesignPlusException>(exception).Code);
+    }
+
+    /// <summary>
+    /// A settlement that only moved the money into the gateway's wallet is recorded with its destination and announces nothing:
+    /// the money never left the gateway (pendings/660, B3.0).
+    /// </summary>
+    [Fact]
+    public void RecordKeptInGatewayWallet_Settlement_IsNotAnnounced()
+    {
+        // Act
+        var settlement = SettlementAggregate.RecordKeptInGatewayWallet(Tenant, "Wompi", "4245594", Instant.FromUtc(2026, 12, 22, 17, 0), Cop(885_165L), "SAVINGS", "6062", Paid().Payments);
+
+        // Assert
+        Assert.Equal((SettlementDestination.GatewayWallet, 0), (settlement.Destination, settlement.GetAndClearEvents().Count));
+    }
+
+    /// <summary>
+    /// A settlement to the bank says so.
+    /// </summary>
+    [Fact]
+    public void RecordPaidOut_Settlement_GoesToTheBank()
+    {
+        // Act
+        var settlement = Paid();
+
+        // Assert
+        Assert.Equal(SettlementDestination.BankAccount, settlement.Destination);
     }
 
     private static SettlementAggregate Paid() => SettlementAggregate.RecordPaidOut(Tenant, "Wompi", "3942470", Instant.FromUtc(2026, 12, 11, 17, 49), Cop(885_165L), "SAVINGS", "6062",
