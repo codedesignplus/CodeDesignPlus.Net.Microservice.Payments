@@ -19,6 +19,11 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Commands.R
 /// source account or the daily limit short— is answered as a rejection and creates nothing, neither here nor at the
 /// gateway (pendings/660, B2.2; rule 82).
 /// </para>
+/// <para>
+/// A withdrawal of the balance (<see cref="PayoutPurpose.Withdrawal"/>) reaches only one of the organization's own accounts
+/// (<see cref="BeneficiaryAggregate.IsOwnAccount"/>): whoever orders it needs no approval, so the money must stay the
+/// organization's (pendings/660, B3.1).
+/// </para>
 /// </remarks>
 public class RequestPayoutCommandHandler(IPayoutRepository repository, IPayoutConnections connections, IBeneficiaryRepository beneficiaries, IPayoutQuoter quoter, IPayoutSubmitter submitter, IPubSub pubsub, ILogger<RequestPayoutCommandHandler> logger) : ICommandHandler<RequestPayoutCommand, PayoutRequestResult>
 {
@@ -47,6 +52,11 @@ public class RequestPayoutCommandHandler(IPayoutRepository repository, IPayoutCo
         if (beneficiary is null || beneficiary.Tenant != request.Tenant)
         {
             return Rejected(PayoutRejection.BeneficiaryNotFound, Errors.BeneficiaryNotFound);
+        }
+
+        if (request.Purpose == PayoutPurpose.Withdrawal && !beneficiary.IsOwnAccount)
+        {
+            return Rejected(PayoutRejection.InvalidRequest, Errors.WithdrawalBeneficiaryIsNotOwnAccount);
         }
 
         var quote = await quoter.QuoteAsync(connection, request.Amount, beneficiary, cancellationToken);

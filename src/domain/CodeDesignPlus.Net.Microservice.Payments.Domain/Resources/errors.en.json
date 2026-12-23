@@ -187,6 +187,7 @@
     "402": "The id of the gateway batch is required.",
     "403": "The state of the payout reported by the gateway is required.",
     "404": "The tax on the movement of a payout must be between 0 % and 100 %.",
-    "410": "The identifier of the bank cannot be empty."
+    "410": "The identifier of the bank cannot be empty.",
+    "414": "An own account of the organization cannot belong to a user."
   }
 }

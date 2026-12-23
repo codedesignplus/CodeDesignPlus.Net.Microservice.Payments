@@ -22,6 +22,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Comma
 /// <param name="SwiftBic">The SWIFT/BIC code of the bank, for transfers from abroad. Optional. <example>COLOCOBM</example></param>
 /// <param name="Iban">The IBAN of the account, where the country uses it. Optional. <example>ES9121000418450200051332</example></param>
 /// <param name="RoutingNumber">The routing number of the bank, where the country uses it. Optional. <example>021000021</example></param>
+/// <param name="IsOwnAccount">Whether it is one of the organization's own accounts, held by the organization itself: the only kind the balance of the collection account can be sent to. Such an account has no user. Optional, false when absent. <example>false</example></param>
 [DtoGenerator]
 public record CreateBeneficiaryCommand(
     Guid Id,
@@ -39,7 +40,8 @@ public record CreateBeneficiaryCommand(
     string Currency,
     string? SwiftBic,
     string? Iban,
-    string? RoutingNumber
+    string? RoutingNumber,
+    bool IsOwnAccount = false
 ) : ICommand;
 
 public class Validator : AbstractValidator<CreateBeneficiaryCommand>
@@ -48,6 +50,7 @@ public class Validator : AbstractValidator<CreateBeneficiaryCommand>
     {
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.UserId).NotEqual(Guid.Empty).When(x => x.UserId is not null);
+        RuleFor(x => x.UserId).Null().When(x => x.IsOwnAccount);
         RuleFor(x => x.BankCode).NotEmpty().MaximumLength(50);
         RuleFor(x => x.BankName).MaximumLength(FieldLength.Name);
         RuleFor(x => x.AccountType).IsInEnum();

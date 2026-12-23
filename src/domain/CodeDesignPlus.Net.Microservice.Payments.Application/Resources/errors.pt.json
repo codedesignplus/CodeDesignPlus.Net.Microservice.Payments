@@ -73,6 +73,7 @@
     "409": "Esse banco não está no catálogo de bancos do país.",
     "411": "Não encontramos esse banco no catálogo.",
     "412": "Já existe um banco com esse código nesse país.",
-    "413": "O gateway não paga ao banco desta conta."
+    "413": "O gateway não paga ao banco desta conta.",
+    "415": "O saldo só pode ser enviado para uma conta própria da organização."
   }
 }

@@ -12,7 +12,7 @@ public class CreateBeneficiaryCommandHandler(IBeneficiaryRepository repository, 
 
         var account = await accounts.BuildAsync(user.Tenant, new BeneficiaryAccountInput(request.BankCode, request.BankName, request.AccountType, request.AccountNumber, request.DocumentType, request.DocumentNumber, request.HolderName, request.IsLegalEntity, request.Email, request.Country, request.Currency, request.SwiftBic, request.Iban, request.RoutingNumber), cancellationToken);
 
-        var aggregate = BeneficiaryAggregate.Create(request.Id, user.Tenant, request.UserId, account);
+        var aggregate = BeneficiaryAggregate.Create(request.Id, user.Tenant, request.UserId, account, request.IsOwnAccount);
 
         await repository.CreateAsync(aggregate, cancellationToken);
 

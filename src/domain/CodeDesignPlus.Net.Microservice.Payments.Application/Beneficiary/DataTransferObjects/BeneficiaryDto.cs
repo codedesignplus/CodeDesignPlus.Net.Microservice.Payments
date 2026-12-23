@@ -65,6 +65,12 @@ public class BeneficiaryDto : IDtoBase
     public bool IsLegalEntity { get; set; }
 
     /// <summary>
+    /// Whether it is one of the organization's own accounts, where the balance of the collection account can be sent.
+    /// </summary>
+    /// <example>false</example>
+    public bool IsOwnAccount { get; set; }
+
+    /// <summary>
     /// Where the gateway notifies the holder; optional.
     /// </summary>
     public string? Email { get; set; }

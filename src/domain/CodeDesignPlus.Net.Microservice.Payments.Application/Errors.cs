@@ -132,4 +132,7 @@ public class Errors: IErrorCodes
     public static readonly Error BankNotFound = new("411");
     public static readonly Error BankAlreadyExists = new("412");
     public static readonly Error BeneficiaryBankIsNotPaidByGateway = new("413");
+
+    // Sending the balance to the tenant's own bank (pendings/660, block 3)
+    public static readonly Error WithdrawalBeneficiaryIsNotOwnAccount = new("415");
 }

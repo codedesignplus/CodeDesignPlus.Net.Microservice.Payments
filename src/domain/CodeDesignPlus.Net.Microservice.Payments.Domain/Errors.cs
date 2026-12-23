@@ -254,4 +254,7 @@ public class Errors : IErrorCodes
 
     // Catalog of banks by country (pendings/809)
     public static readonly Error BankIdCannotBeEmpty = new("410");
+
+    // Sending the balance to the tenant's own bank (pendings/660, block 3)
+    public static readonly Error OwnAccountBeneficiaryCannotBelongToAUser = new("414");
 }

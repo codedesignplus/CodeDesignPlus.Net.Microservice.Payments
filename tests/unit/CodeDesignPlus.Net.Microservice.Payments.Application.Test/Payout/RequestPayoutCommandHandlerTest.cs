@@ -92,6 +92,37 @@ public class RequestPayoutCommandHandlerTest
         Assert.Equal(PayoutRejection.BeneficiaryNotFound, result.Rejection);
     }
 
+    /// <summary>
+    /// The balance is sent without approval, so a withdrawal reaches only an own account of the organization: one of a third
+    /// party is rejected and nothing is created (pendings/660, B3.1).
+    /// </summary>
+    [Fact]
+    public async Task Handle_WithdrawalToAThirdParty_RejectsWithoutCreatingAnything()
+    {
+        // Act
+        var result = await Handler().Handle(Command() with { Purpose = PayoutPurpose.Withdrawal }, CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutRejection.InvalidRequest, AppErrors.WithdrawalBeneficiaryIsNotOwnAccount.Code), (result.Rejection, result.Error?.Code));
+        repository.Verify(x => x.CreateIfAbsentAsync(It.IsAny<PayoutAggregate>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// A withdrawal to an own account of the organization is registered and sent like any payout.
+    /// </summary>
+    [Fact]
+    public async Task Handle_WithdrawalToAnOwnAccount_RegistersAndSendsIt()
+    {
+        // Arrange
+        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "901234567", "Conjunto Prueba Giros"), isOwnAccount: true));
+
+        // Act
+        var result = await Handler().Handle(Command() with { Purpose = PayoutPurpose.Withdrawal }, CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutRejection.None, PayoutPurpose.Withdrawal), (result.Rejection, result.Payout!.Purpose));
+    }
+
     [Fact]
     public async Task Handle_RepeatedIdOfASentPayout_AnswersItWithoutCreatingNorSendingAgain()
     {

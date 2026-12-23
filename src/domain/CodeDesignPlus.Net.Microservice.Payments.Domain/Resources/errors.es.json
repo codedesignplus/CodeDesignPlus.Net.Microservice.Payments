@@ -187,6 +187,7 @@
     "402": "Falta el id del lote de la pasarela.",
     "403": "Falta el estado del pago que informó la pasarela.",
     "404": "El impuesto al movimiento de un pago a tercero debe estar entre 0 % y 100 %.",
-    "410": "El identificador del banco no puede estar vacío."
+    "410": "El identificador del banco no puede estar vacío.",
+    "414": "Una cuenta propia de la organización no puede ser de un usuario."
   }
 }

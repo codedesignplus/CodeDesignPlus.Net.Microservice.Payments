@@ -73,6 +73,7 @@
     "409": "Cette banque ne figure pas dans le catalogue des banques du pays.",
     "411": "Nous n'avons pas trouvé cette banque dans le catalogue.",
     "412": "Il existe déjà une banque avec ce code dans ce pays.",
-    "413": "La passerelle ne paie pas la banque de ce compte."
+    "413": "La passerelle ne paie pas la banque de ce compte.",
+    "415": "Le solde ne peut être envoyé que vers un compte propre de l'organisation."
   }
 }

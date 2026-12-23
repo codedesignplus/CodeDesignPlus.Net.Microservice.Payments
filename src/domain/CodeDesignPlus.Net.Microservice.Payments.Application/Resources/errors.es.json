@@ -73,6 +73,7 @@
     "409": "Ese banco no está en el catálogo de bancos del país.",
     "411": "No encontramos ese banco en el catálogo.",
     "412": "Ya hay un banco con ese código en ese país.",
-    "413": "La pasarela no le paga al banco de esta cuenta."
+    "413": "La pasarela no le paga al banco de esta cuenta.",
+    "415": "El saldo solo se puede enviar a una cuenta propia de la organización."
   }
 }

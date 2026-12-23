@@ -73,6 +73,7 @@
     "409": "That bank is not in the catalog of banks of the country.",
     "411": "We could not find that bank in the catalog.",
     "412": "There is already a bank with that code in that country.",
-    "413": "The gateway does not pay to the bank of this account."
+    "413": "The gateway does not pay to the bank of this account.",
+    "415": "The balance can only be sent to an own account of the organization."
   }
 }

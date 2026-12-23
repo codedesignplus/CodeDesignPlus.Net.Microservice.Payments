@@ -187,6 +187,7 @@
     "402": "L'identifiant du lot de la passerelle est obligatoire.",
     "403": "L'état du paiement communiqué par la passerelle est obligatoire.",
     "404": "La taxe sur le mouvement d'un paiement à un tiers doit être comprise entre 0 % et 100 %.",
-    "410": "L'identifiant de la banque ne peut pas être vide."
+    "410": "L'identifiant de la banque ne peut pas être vide.",
+    "414": "Un compte propre de l'organisation ne peut pas appartenir à un utilisateur."
   }
 }
