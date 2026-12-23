@@ -60,6 +60,12 @@ public enum PayoutRejection
 public sealed record PayoutQuote(string? Provider, Money Amount, Money Fee, Money FeeTax, Money TransactionTax, Money Total, Money? SourceBalance, Money? DailyAvailable, PayoutRejection Rejection, Error? Error)
 {
     /// <summary>
+    /// The net of the tenant's collections the gateway captured and has not yet moved into the source account, when it was
+    /// asked for and the settlements could be read (Kappali pendings/660).
+    /// </summary>
+    public Money? CollectionsInTransit { get; init; }
+
+    /// <summary>
     /// A quote that stops before the prices: nothing to estimate.
     /// </summary>
     /// <param name="amount">What was to reach the beneficiary.</param>

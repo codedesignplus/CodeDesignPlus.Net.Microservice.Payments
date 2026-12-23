@@ -47,7 +47,7 @@ public class SyncSettlementsCommandHandler(IMerchantAccountRepository accounts, 
         var recorded = 0;
         var failed = 0;
 
-        foreach (var account in await accounts.GetActiveAsync(cancellationToken))
+        foreach (var account in await AccountsAsync(request.Tenant, cancellationToken))
         {
             var provider = string.IsNullOrWhiteSpace(account.Provider) ? null : providers.FindSettlements(account.Provider);
 
@@ -76,6 +76,18 @@ public class SyncSettlementsCommandHandler(IMerchantAccountRepository accounts, 
         }
 
         return Unit.Value;
+    }
+
+    private async Task<List<MerchantAccountAggregate>> AccountsAsync(Guid? tenant, CancellationToken cancellationToken)
+    {
+        if (tenant is null)
+        {
+            return await accounts.GetActiveAsync(cancellationToken);
+        }
+
+        var account = await accounts.GetByTenantAsync(tenant.Value, cancellationToken);
+
+        return account is { Status: MerchantAccountStatus.Active, IsActive: true } ? [account] : [];
     }
 
     private async Task<int> SyncAccountAsync(MerchantAccountAggregate account, ISettlementProvider provider, Instant from, Instant until, CancellationToken cancellationToken)

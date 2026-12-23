@@ -25,4 +25,20 @@ public class SettlementRepository(IServiceProvider serviceProvider, IOptions<Mon
             return false;
         }
     }
+
+    /// <inheritdoc/>
+    public async Task<HashSet<Guid>> GetSettledPaymentIdsAsync(Guid tenant, IReadOnlyCollection<Guid> paymentIds, CancellationToken cancellationToken)
+    {
+        if (paymentIds.Count == 0)
+        {
+            return [];
+        }
+
+        var filter = Builders<SettlementAggregate>.Filter.Eq(x => x.Tenant, tenant)
+            & Builders<SettlementAggregate>.Filter.ElemMatch(x => x.Payments, Builders<Domain.ValueObjects.SettledPayment>.Filter.In(x => x.PaymentId, paymentIds));
+
+        var settlements = await GetCollection<SettlementAggregate>().Find(filter).ToListAsync(cancellationToken);
+
+        return [.. settlements.SelectMany(x => x.Payments).Select(x => x.PaymentId).Where(paymentIds.Contains)];
+    }
 }

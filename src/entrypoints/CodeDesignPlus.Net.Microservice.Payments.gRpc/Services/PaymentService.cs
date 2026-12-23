@@ -172,7 +172,7 @@ public class PaymentService(IMediator mediator, IMapper mapper) : Payment.Paymen
             return PayoutRejected(new QuotePayoutResponse(), PayoutRejection.InvalidRequest, Application.Errors.InvalidRequest);
         }
 
-        var quote = await mediator.Send(new QuotePayoutQuery(tenant, Money.FromLong(request.Amount.Value, request.Amount.Currency), beneficiaryId), context.CancellationToken);
+        var quote = await mediator.Send(new QuotePayoutQuery(tenant, Money.FromLong(request.Amount.Value, request.Amount.Currency), beneficiaryId, request.HasIncludeCollectionsInTransit && request.IncludeCollectionsInTransit), context.CancellationToken);
 
         var response = new QuotePayoutResponse
         {
@@ -196,6 +196,11 @@ public class PaymentService(IMediator mediator, IMapper mapper) : Payment.Paymen
         if (quote.DailyAvailable is not null)
         {
             response.DailyAvailable = ToAmount(quote.DailyAvailable);
+        }
+
+        if (quote.CollectionsInTransit is not null)
+        {
+            response.CollectionsInTransit = ToAmount(quote.CollectionsInTransit);
         }
 
         if (quote.Rejection == Application.Payout.Services.PayoutRejection.None)

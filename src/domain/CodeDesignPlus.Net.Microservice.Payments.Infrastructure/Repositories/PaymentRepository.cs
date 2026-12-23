@@ -79,4 +79,16 @@ public class PaymentRepository(IServiceProvider serviceProvider, IOptions<MongoO
 
         return await GetCollection<PaymentAggregate>().Find(filter).ToListAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<List<PaymentAggregate>> GetCapturedSinceAsync(Guid tenant, string provider, Instant since, CancellationToken cancellationToken)
+    {
+        var filter = Builders<PaymentAggregate>.Filter.Eq(x => x.Tenant, tenant)
+            & Builders<PaymentAggregate>.Filter.Eq(x => x.Provider, provider)
+            & Builders<PaymentAggregate>.Filter.Eq(x => x.Status, PaymentStatus.Succeeded)
+            & Builders<PaymentAggregate>.Filter.Eq(x => x.PlatformAccount, false)
+            & Builders<PaymentAggregate>.Filter.Gte(x => x.CreatedAt, since);
+
+        return await GetCollection<PaymentAggregate>().Find(filter).ToListAsync(cancellationToken);
+    }
 }

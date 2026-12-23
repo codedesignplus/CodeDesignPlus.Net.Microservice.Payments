@@ -64,6 +64,7 @@ public class Startup : IStartup
         services.AddScoped<IGatewayBanks, GatewayBanks>();
         services.AddScoped<IBeneficiaryPayability, BeneficiaryPayability>();
         services.AddScoped<IPayoutQuoter, PayoutQuoter>();
+        services.AddScoped<Application.Settlement.Services.ICollectionsInTransit, Application.Settlement.Services.CollectionsInTransit>();
         services.AddScoped<IPayoutSubmitter, PayoutSubmitter>();
 
         // Seeds only where Seed:Country is configured: the worker (pendings/792).

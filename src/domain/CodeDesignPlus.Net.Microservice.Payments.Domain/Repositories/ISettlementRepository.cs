@@ -20,4 +20,13 @@ public interface ISettlementRepository : IRepositoryBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><c>false</c> when it was already saved.</returns>
     Task<bool> CreateIfAbsentAsync(SettlementAggregate settlement, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Which of the given payments are already in a settlement of the tenant (Kappali pendings/660).
+    /// </summary>
+    /// <param name="tenant">The tenant.</param>
+    /// <param name="paymentIds">The payments.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The ids of the settled ones.</returns>
+    Task<HashSet<Guid>> GetSettledPaymentIdsAsync(Guid tenant, IReadOnlyCollection<Guid> paymentIds, CancellationToken cancellationToken);
 }

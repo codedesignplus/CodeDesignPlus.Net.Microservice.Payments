@@ -221,6 +221,29 @@ public class SyncSettlementsCommandHandlerTest
         Assert.IsType<InvalidOperationException>(exception);
     }
 
+    /// <summary>
+    /// Asked for one tenant, only its account is read: the quote of its payout does not walk every merchant (Kappali pendings/660).
+    /// </summary>
+    [Fact]
+    public async Task Handle_OneTenant_ReadsOnlyItsAccount()
+    {
+        // Arrange
+        var account = TestData.ActiveAccount();
+
+        accounts.Setup(x => x.GetByTenantAsync(TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(account);
+        credentials.Setup(x => x.ForAccountAsync(account, It.IsAny<CancellationToken>())).ReturnsAsync(TestData.Credentials());
+        Settlements(Paid());
+        Content(("1584063-1793277348-41424", own.Id.ToString()));
+        payments.Setup(x => x.GetByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([own]);
+
+        // Act
+        await Handler().Handle(new SyncSettlementsCommand(TestData.Tenant), CancellationToken.None);
+
+        // Assert
+        accounts.Verify(x => x.GetActiveAsync(It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Single(published);
+    }
+
     private SyncSettlementsCommandHandler Handler() => new(accounts.Object, payments.Object, settlements.Object, credentials.Object, providers.Object, pubsub.Object, Options.Create(new PaymentProvidersOptions()), NullLogger<SyncSettlementsCommandHandler>.Instance);
 
     private static ProviderSettlement Paid() => new("3942470", true, CreatedAt, PaidAt, "SAVINGS", "6062");

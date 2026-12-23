@@ -59,4 +59,15 @@ public interface IPaymentRepository : IRepositoryBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The payments found; an id that is not a payment of this service is left out.</returns>
     Task<List<PaymentAggregate>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The tenant's own payments a provider captured since an instant: the ones that may still be waiting for the provider
+    /// to settle them (Kappali pendings/660). The platform's sales are left out.
+    /// </summary>
+    /// <param name="tenant">The tenant.</param>
+    /// <param name="provider">Code of the provider.</param>
+    /// <param name="since">Created since.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The captured payments.</returns>
+    Task<List<PaymentAggregate>> GetCapturedSinceAsync(Guid tenant, string provider, Instant since, CancellationToken cancellationToken);
 }
