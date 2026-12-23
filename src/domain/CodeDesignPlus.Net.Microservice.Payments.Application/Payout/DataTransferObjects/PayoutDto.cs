@@ -61,6 +61,11 @@ public class PayoutDto
     public string? FailureReason { get; set; }
 
     /// <summary>
+    /// When the provider applied it, or when it was known it failed; empty while it is open.
+    /// </summary>
+    public Instant? FinishedAt { get; set; }
+
+    /// <summary>
     /// Builds the view of a payout.
     /// </summary>
     /// <param name="payout">The payout.</param>
@@ -77,6 +82,7 @@ public class PayoutDto
         Provider = payout.Provider,
         ProviderBatchId = payout.ProviderBatchId,
         ProviderTransactionId = payout.ProviderTransactionId,
-        FailureReason = payout.FailureReason
+        FailureReason = payout.FailureReason,
+        FinishedAt = payout.CompletedAt ?? payout.FailedAt
     };
 }

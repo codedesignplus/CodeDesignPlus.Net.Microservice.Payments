@@ -1,6 +1,8 @@
 using System.Reflection;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Disbursement.Commands.RequestDisbursement;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payment.Commands.InitiatePayment;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.DataTransferObjects;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Queries.GetPayout;
 using CodeDesignPlus.Net.Microservice.Payments.gRpc;
 using Microsoft.AspNetCore.Authorization;
 
@@ -149,6 +151,31 @@ public class PaymentServiceTest
 
         // Assert
         Assert.Equal(gRpc.DisbursementRejection.InvalidRequest, response.Rejection);
+    }
+
+    /// <summary>
+    /// A finished payout tells when it finished, so whoever missed its event can close it with its real date (Kappali
+    /// pendings/660); an open one leaves it empty.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetPayout_TellsWhenItFinished(bool finished)
+    {
+        // Arrange
+        var finishedAt = NodaTime.Instant.FromUtc(2026, 12, 23, 17, 16, 5);
+        var mediator = new Mock<IMediator>();
+        mediator
+            .Setup(x => x.Send(It.IsAny<GetPayoutQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PayoutDto { Id = Guid.NewGuid(), Module = "Accounting", Amount = CodeDesignPlus.Net.ValueObjects.Financial.Money.FromLong(100L, "COP"), FinishedAt = finished ? finishedAt : null });
+
+        var service = new PaymentService(mediator.Object, Mock.Of<IMapper>());
+
+        // Act
+        var response = await service.GetPayout(new GetPayoutRequest { Id = Guid.NewGuid().ToString(), Tenant = Guid.NewGuid().ToString() }, Context());
+
+        // Assert
+        Assert.Equal(finished ? finishedAt.ToDateTimeOffset() : null, response.FinishedAt?.ToDateTimeOffset());
     }
 
     private static RequestDisbursementRequest DisbursementRequest() => new()

@@ -348,6 +348,11 @@ public class PaymentService(IMediator mediator, IMapper mapper) : Payment.Paymen
             response.FailureReason = payout.FailureReason;
         }
 
+        if (payout.FinishedAt is { } finishedAt)
+        {
+            response.FinishedAt = Timestamp.FromDateTimeOffset(finishedAt.ToDateTimeOffset());
+        }
+
         return response;
     }
 
