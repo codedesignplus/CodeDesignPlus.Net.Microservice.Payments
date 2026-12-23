@@ -6,8 +6,8 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Comma
 /// Replaces the bank account of a beneficiary. The number is asked again: it is sealed and never answered back.
 /// </summary>
 /// <param name="Id">The identifier of the beneficiary. The one in the route is the one that counts. <example>7c9e6679-7425-40de-944b-e07fc1f90ae7</example></param>
-/// <param name="BankCode">The bank: the id from <c>GET api/Beneficiary/banks</c> when the tenant pays third parties through a gateway, otherwise its code. <example>6e422ee9-6863-4882-a265-42258b410caa</example></param>
-/// <param name="BankName">The name of the bank; the gateway's name replaces it when the bank comes from its list. <example>Bancolombia</example></param>
+/// <param name="BankCode">The bank: the <c>id</c> of one of <c>GET api/Beneficiary/banks</c>, which is its clearing code in the catalog of banks of the country (in Colombia, the ACH code). The same with or without a gateway connected. <example>1007</example></param>
+/// <param name="BankName">Optional and ignored: the name of the catalog is the one stored. <example>Bancolombia</example></param>
 /// <param name="AccountType">Whether the account is a savings or a checking account.</param>
 /// <param name="AccountNumber">The number of the bank account; it is sealed and never answered back. <example>04512345678</example></param>
 /// <param name="DocumentType">The type of identity document of the account holder (up to 10 characters). <example>CC</example></param>
@@ -24,7 +24,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Comma
 public record UpdateBeneficiaryCommand(
     Guid Id,
     string BankCode,
-    string BankName,
+    string? BankName,
     AccountType AccountType,
     string AccountNumber,
     string DocumentType,
@@ -45,7 +45,7 @@ public class Validator : AbstractValidator<UpdateBeneficiaryCommand>
     {
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.BankCode).NotEmpty().MaximumLength(50);
-        RuleFor(x => x.BankName).NotEmpty().MaximumLength(FieldLength.Name);
+        RuleFor(x => x.BankName).MaximumLength(FieldLength.Name);
         RuleFor(x => x.AccountType).IsInEnum();
         RuleFor(x => x.AccountNumber).NotEmpty().MaximumLength(50);
         RuleFor(x => x.DocumentType).NotEmpty().MaximumLength(10);

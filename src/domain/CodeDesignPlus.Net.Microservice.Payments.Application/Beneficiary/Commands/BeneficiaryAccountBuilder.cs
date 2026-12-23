@@ -5,8 +5,8 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Comma
 /// <summary>
 /// The bank account of a beneficiary as the screen or the calling product sends it, before sealing it.
 /// </summary>
-/// <param name="BankCode">The bank: the gateway's id when the tenant pays third parties through it.</param>
-/// <param name="BankName">The name of the bank.</param>
+/// <param name="BankCode">The bank: its clearing code in the catalog of banks of the country.</param>
+/// <param name="BankName">The name of the bank as sent; the catalog's name replaces it.</param>
 /// <param name="AccountType">Savings or checking.</param>
 /// <param name="AccountNumber">The number, in clear.</param>
 /// <param name="DocumentType">The type of the holder's document.</param>
@@ -19,7 +19,7 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Comma
 /// <param name="SwiftBic">SWIFT/BIC, optional.</param>
 /// <param name="Iban">IBAN, optional.</param>
 /// <param name="RoutingNumber">Routing number, optional.</param>
-public sealed record BeneficiaryAccountInput(string BankCode, string BankName, AccountType AccountType, string AccountNumber, string DocumentType, string DocumentNumber, string HolderName, bool IsLegalEntity, string? Email, string Country, string Currency, string? SwiftBic, string? Iban, string? RoutingNumber)
+public sealed record BeneficiaryAccountInput(string BankCode, string? BankName, AccountType AccountType, string AccountNumber, string DocumentType, string DocumentNumber, string HolderName, bool IsLegalEntity, string? Email, string Country, string Currency, string? SwiftBic, string? Iban, string? RoutingNumber)
 {
     /// <summary>
     /// Never prints the number nor the document.
@@ -29,8 +29,8 @@ public sealed record BeneficiaryAccountInput(string BankCode, string BankName, A
 }
 
 /// <summary>
-/// Turns the account a client sends into the one a beneficiary stores: the bank checked against the list of the gateway
-/// the tenant pays through, and the number sealed.
+/// Turns the account a client sends into the one a beneficiary stores: the bank checked against the catalog of banks of
+/// its country, and the number sealed.
 /// </summary>
 public interface IBeneficiaryAccountBuilder
 {
@@ -41,7 +41,7 @@ public interface IBeneficiaryAccountBuilder
     /// <param name="input">The account as sent.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The account to store.</returns>
-    /// <exception cref="CodeDesignPlus.Net.Exceptions.CodeDesignPlusException">When the tenant pays through a gateway and the bank is not in its list.</exception>
+    /// <exception cref="CodeDesignPlus.Net.Exceptions.CodeDesignPlusException">When the bank is not an active bank of the catalog of the country.</exception>
     Task<BeneficiaryBankAccount> BuildAsync(Guid tenant, BeneficiaryAccountInput input, CancellationToken cancellationToken);
 }
 
@@ -49,35 +49,25 @@ public interface IBeneficiaryAccountBuilder
 /// Turns the account a client sends into the one a beneficiary stores.
 /// </summary>
 /// <remarks>
-/// When the tenant has payments to third parties connected, the bank must be one of the gateway's list (its id is what
-/// the gateway takes) and the beneficiary remembers the gateway; otherwise the bank is stored as written and the
-/// beneficiary cannot be paid through a gateway until it is edited (pendings/660, B2.1).
+/// The bank is always one of the catalog of the country, whether the tenant pays third parties through a gateway or not:
+/// the account can be registered before any gateway is connected, and whether the gateway pays to that bank is decided
+/// when quoting and paying (pendings/809).
 /// </remarks>
-public sealed class BeneficiaryAccountBuilder(IPayoutConnections connections, IBeneficiaryAccountNumbers accountNumbers) : IBeneficiaryAccountBuilder
+public sealed class BeneficiaryAccountBuilder(IBankRepository banks, IBeneficiaryAccountNumbers accountNumbers) : IBeneficiaryAccountBuilder
 {
     /// <inheritdoc/>
     public async Task<BeneficiaryBankAccount> BuildAsync(Guid tenant, BeneficiaryAccountInput input, CancellationToken cancellationToken)
     {
         ApplicationGuard.IsNull(input, Errors.InvalidRequest);
+        ApplicationGuard.IsNullOrEmpty(input.BankCode, Errors.BeneficiaryBankIsNotListed);
+        ApplicationGuard.IsNullOrEmpty(input.Country, Errors.BeneficiaryBankIsNotListed);
 
-        var connection = await connections.FindAsync(tenant, cancellationToken);
+        var bank = await banks.FindByCodeAsync(input.Country, input.BankCode, cancellationToken);
 
-        string? provider = null;
-        var bankName = input.BankName;
-
-        if (connection is not null)
-        {
-            var banks = await connection.Gateway.GetBanksAsync(connection.Credentials, cancellationToken);
-            var bank = banks.FirstOrDefault(x => string.Equals(x.Id, input.BankCode?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            ApplicationGuard.IsNull(bank, Errors.BeneficiaryBankIsNotListed);
-
-            provider = connection.Gateway.Code;
-            bankName = bank!.Name;
-        }
+        ApplicationGuard.IsTrue(bank is null || !bank.IsActive, Errors.BeneficiaryBankIsNotListed);
 
         var (sealedNumber, hint) = await accountNumbers.SealAsync(tenant, input.AccountNumber, cancellationToken);
 
-        return new BeneficiaryBankAccount(input.BankCode!, bankName, input.AccountType, sealedNumber, hint, input.DocumentType, input.DocumentNumber, input.HolderName, input.IsLegalEntity, input.Email, provider, input.Country, input.Currency, input.SwiftBic, input.Iban, input.RoutingNumber);
+        return new BeneficiaryBankAccount(bank!.Code, bank.Name, input.AccountType, sealedNumber, hint, input.DocumentType, input.DocumentNumber, input.HolderName, input.IsLegalEntity, input.Email, input.Country, input.Currency, input.SwiftBic, input.Iban, input.RoutingNumber);
     }
 }

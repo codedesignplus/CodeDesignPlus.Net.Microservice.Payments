@@ -456,7 +456,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     {
         var banks = await client.GetBanksAsync(credentials, cancellationToken);
 
-        return [.. banks.Where(x => !string.IsNullOrWhiteSpace(x.Id)).Select(x => new PayoutBank(x.Id!, x.Name ?? x.Id!))];
+        return [.. banks.Where(x => !string.IsNullOrWhiteSpace(x.Id)).Select(x => new PayoutBank(x.Id!, x.Name ?? x.Id!, string.IsNullOrWhiteSpace(x.AchCode) ? null : x.AchCode.Trim()))];
     }
 
     /// <inheritdoc/>

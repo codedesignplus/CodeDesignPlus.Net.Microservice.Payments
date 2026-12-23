@@ -75,9 +75,6 @@
     "171": "La URL de respuesta de PSE es obligatoria.",
     "172": "La URL de respuesta de PSE no puede superar los 255 caracteres.",
     "173": "Los datos de PSE son obligatorios.",
-    "174": "La descripción del banco es obligatoria.",
-    "175": "El código del banco es obligatorio.",
-    "176": "El nombre del banco es obligatorio.",
     "177": "El identificador del medio de pago es obligatorio.",
     "178": "El nombre del medio de pago es obligatorio.",
     "179": "El código del medio de pago es obligatorio.",
@@ -189,6 +186,7 @@
     "387": "El enlace de instrucciones debe ser una dirección https completa.",
     "402": "Falta el id del lote de la pasarela.",
     "403": "Falta el estado del pago que informó la pasarela.",
-    "404": "El impuesto al movimiento de un pago a tercero debe estar entre 0 % y 100 %."
+    "404": "El impuesto al movimiento de un pago a tercero debe estar entre 0 % y 100 %.",
+    "410": "El identificador del banco no puede estar vacío."
   }
 }

@@ -74,6 +74,12 @@ public class PaymentProvidersOptions : IValidatableObject
     public TimeSpan SecretsCacheLifetime { get; set; } = TimeSpan.FromMinutes(10);
 
     /// <summary>
+    /// How long the list of banks a gateway pays to is kept in the cache: it is the same for every tenant of an
+    /// environment and changes seldom, and it is read on every quote, payout and view of a beneficiary (pendings/809).
+    /// </summary>
+    public TimeSpan PayoutBanksCacheLifetime { get; set; } = TimeSpan.FromHours(6);
+
+    /// <summary>
     /// How many rejections of the keys in a row invalidate a collection account. More than one, so a transient failure
     /// never stops a tenant from charging online.
     /// </summary>
@@ -112,6 +118,11 @@ public class PaymentProvidersOptions : IValidatableObject
         if (SecretsCacheLifetime <= TimeSpan.Zero)
         {
             yield return new ValidationResult("SecretsCacheLifetime must be greater than zero.", [nameof(SecretsCacheLifetime)]);
+        }
+
+        if (PayoutBanksCacheLifetime <= TimeSpan.Zero)
+        {
+            yield return new ValidationResult("PayoutBanksCacheLifetime must be greater than zero.", [nameof(PayoutBanksCacheLifetime)]);
         }
 
         if (InvalidateAfterRejections <= 0)

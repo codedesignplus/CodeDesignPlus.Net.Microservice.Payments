@@ -112,6 +112,19 @@ public class WompiClientTest
     }
 
     [Fact]
+    public async Task GetBanksAsync_AchCodeAsANumber_IsReadAsTheClearingCode()
+    {
+        // Arrange: GET /banks of the sandbox on 22-dic-2026, Davivienda (pendings/809).
+        handler.Answer = """{"data":[{"id":"b38b9c92-e44d-4831-b74f-e3a517c75b4e","name":"Banco Davivienda SA","code":"BANCO_DAVIVIENDA","achCode":1051,"legalId":"860034313","bancolombiaCode":5895142,"isElectronicDeposit":false}]}""";
+
+        // Act
+        var bank = Assert.Single(await Client().GetBanksAsync(PayoutsCredentials(), CancellationToken.None));
+
+        // Assert
+        Assert.Equal(("b38b9c92-e44d-4831-b74f-e3a517c75b4e", "1051"), (bank.Id, bank.AchCode));
+    }
+
+    [Fact]
     public async Task CreatePayoutAsync_BatchCreated_ReadsItsIdFromPayoutId()
     {
         // Arrange: POST /payouts answers the batch as data.payoutId, not data.id (sandbox, 21-dic-2026).

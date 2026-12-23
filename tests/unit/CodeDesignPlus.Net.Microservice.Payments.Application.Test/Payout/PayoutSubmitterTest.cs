@@ -19,6 +19,7 @@ public class PayoutSubmitterTest
     private readonly Mock<IPayoutRepository> repository = new();
     private readonly Mock<IBeneficiaryRepository> beneficiaries = new();
     private readonly Mock<IBeneficiaryAccountNumbers> accountNumbers = new();
+    private readonly Mock<IGatewayBanks> gatewayBanks = new();
     private readonly Mock<IPayoutProvider> gateway = new();
     private readonly Mock<IPubSub> pubsub = new();
     private readonly List<IDomainEvent> published = [];
@@ -35,7 +36,8 @@ public class PayoutSubmitterTest
         gateway.SetupGet(x => x.Code).Returns("Wompi");
         connection = new PayoutConnection(TestData.ActiveAccount("WOMPI_ACCOUNT"), TestData.Credentials() with { PayoutsSourceAccountId = "WOMPI_ACCOUNT" }, gateway.Object);
 
-        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "900123456", "Aseo SAS", "Wompi")));
+        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "900123456", "Aseo SAS")));
+        gatewayBanks.Setup(x => x.FindAsync(It.IsAny<PayoutConnection>(), "1007", It.IsAny<CancellationToken>())).ReturnsAsync(new PayoutBank("fe0dc841-bancolombia", "Bancolombia", "1007"));
         accountNumbers.Setup(x => x.OpenAsync(TestData.Tenant, "vault:v1:number", It.IsAny<CancellationToken>())).ReturnsAsync("123456789");
         repository.Setup(x => x.FindAsync<PayoutAggregate>(payout.Id, It.IsAny<CancellationToken>())).ReturnsAsync(payout);
         repository
@@ -72,6 +74,36 @@ public class PayoutSubmitterTest
 
         // Assert
         Assert.Equal((payout.Id, "123456789", true), (order!.PayoutId, order.Beneficiary.AccountNumber, order.Beneficiary.IsLegalEntity));
+    }
+
+    [Fact]
+    public async Task SubmitAsync_TranslatesTheCatalogCodeToTheGatewayIdOfTheBank()
+    {
+        // Arrange: the beneficiary stores 1007, the ACH code; Wompi takes its own id (pendings/809).
+        PayoutOrder? order = null;
+        gateway.Setup(x => x.SubmitAsync(It.IsAny<PayoutOrder>(), connection.Credentials, It.IsAny<CancellationToken>())).Callback<PayoutOrder, MerchantCredentials, CancellationToken>((x, _, _) => order = x).ReturnsAsync(new PayoutSubmission("batch-1", null));
+        gateway.Setup(x => x.GetPayoutStateAsync(connection.Credentials, "batch-1", "COP", It.IsAny<CancellationToken>())).ReturnsAsync(new ProviderPayoutState(PayoutStatus.AwaitingApproval, null, null, null, null));
+
+        // Act
+        await Submitter().SubmitAsync(payout, connection, CancellationToken.None);
+
+        // Assert
+        Assert.Equal("fe0dc841-bancolombia", order!.Beneficiary.BankId);
+    }
+
+    [Fact]
+    public async Task SubmitAsync_GatewayDoesNotPayTheBank_FailsWithoutSendingNorOpeningTheNumber()
+    {
+        // Arrange
+        gatewayBanks.Setup(x => x.FindAsync(It.IsAny<PayoutConnection>(), "1007", It.IsAny<CancellationToken>())).ReturnsAsync((PayoutBank?)null);
+
+        // Act
+        var sent = await Submitter().SubmitAsync(payout, connection, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(PayoutStatus.Failed, sent.Status);
+        gateway.Verify(x => x.SubmitAsync(It.IsAny<PayoutOrder>(), It.IsAny<MerchantCredentials>(), It.IsAny<CancellationToken>()), Times.Never);
+        accountNumbers.Verify(x => x.OpenAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -132,5 +164,5 @@ public class PayoutSubmitterTest
 
     private static PayoutCharges Charges() => new(Money.FromLong(184_900L, "COP"), Money.FromLong(200_000L, "COP"), Money.FromLong(73_131L, "COP"), Money.FromLong(205_832L, "COP"), Money.FromLong(50_663_863L, "COP"));
 
-    private PayoutSubmitter Submitter() => new(repository.Object, beneficiaries.Object, accountNumbers.Object, pubsub.Object, Mock.Of<ILogger<PayoutSubmitter>>());
+    private PayoutSubmitter Submitter() => new(repository.Object, beneficiaries.Object, accountNumbers.Object, gatewayBanks.Object, pubsub.Object, Mock.Of<ILogger<PayoutSubmitter>>());
 }

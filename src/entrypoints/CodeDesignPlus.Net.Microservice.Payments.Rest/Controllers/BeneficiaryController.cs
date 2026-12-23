@@ -47,9 +47,11 @@ public class BeneficiaryController(IMediator mediator, IMapper mapper) : Control
     /// Lists the banks a beneficiary can be paid at
     /// </summary>
     /// <remarks>
-    /// The banks of the gateway the tenant pays third parties through, read live from it; <c>BankCode</c> of a beneficiary
-    /// takes the <c>id</c> of one of them. Without payments to third parties connected, <c>provider</c> is null and the
-    /// list is empty: the bank is written by hand and the beneficiary cannot be paid through a gateway.
+    /// The active banks of the catalog of the tenant's country, by name; <c>BankCode</c> of a beneficiary takes the
+    /// <c>id</c> of one of them, which is its clearing code (in Colombia, the ACH code). The list is the same with or without
+    /// a gateway: <c>provider</c> is the gateway the tenant pays third parties through (null without one) and
+    /// <c>paidByGateway</c> says whether it pays to each bank. An account at a bank the gateway does not pay to is valid,
+    /// and its payments are registered by hand.
     /// </remarks>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The gateway and its banks.</returns>

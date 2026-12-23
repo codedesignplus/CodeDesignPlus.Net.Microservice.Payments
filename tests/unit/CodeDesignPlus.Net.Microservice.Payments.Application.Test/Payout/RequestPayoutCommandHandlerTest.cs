@@ -83,7 +83,7 @@ public class RequestPayoutCommandHandlerTest
     public async Task Handle_BeneficiaryOfAnotherTenant_RejectsAsNotFound()
     {
         // Arrange
-        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(BeneficiaryAggregate.Create(beneficiaryId, Guid.NewGuid(), null, TestData.BankAccount("NIT", "900123456", "Aseo SAS", "Wompi")));
+        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(BeneficiaryAggregate.Create(beneficiaryId, Guid.NewGuid(), null, TestData.BankAccount("NIT", "900123456", "Aseo SAS")));
 
         // Act
         var result = await Handler().Handle(Command(), CancellationToken.None);
@@ -146,5 +146,5 @@ public class RequestPayoutCommandHandlerTest
 
     private RequestPayoutCommand Command() => new(Guid.NewGuid(), TestData.Tenant, "Expenses", Guid.NewGuid(), PayoutPurpose.Expense, beneficiaryId, Money.FromLong(50_000_000L, "COP"), "Pago de aseo de octubre", TestData.User);
 
-    private BeneficiaryAggregate Beneficiary() => BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "900123456", "Aseo SAS", "Wompi"));
+    private BeneficiaryAggregate Beneficiary() => BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "900123456", "Aseo SAS"));
 }

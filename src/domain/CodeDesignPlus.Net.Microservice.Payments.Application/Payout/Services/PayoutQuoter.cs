@@ -23,7 +23,7 @@ public enum PayoutRejection
     /// </summary>
     PayoutsNotConnected = 1,
     /// <summary>
-    /// The beneficiary does not exist in the tenant, is inactive or its bank is not of the account's gateway.
+    /// The beneficiary does not exist in the tenant, is inactive or the gateway does not pay to its bank.
     /// </summary>
     BeneficiaryNotFound = 2,
     /// <summary>
@@ -109,7 +109,7 @@ public interface IPayoutQuoter
 /// The estimate is only to block beforehand a payout the money does not cover: what the books take is what the gateway
 /// reports once it pays (pendings/660, B2.2).
 /// </remarks>
-public sealed class PayoutQuoter(IPayoutConnections connections, IBeneficiaryRepository beneficiaries, IPaymentGatewayTerms terms) : IPayoutQuoter
+public sealed class PayoutQuoter(IPayoutConnections connections, IBeneficiaryRepository beneficiaries, IPaymentGatewayTerms terms, IGatewayBanks gatewayBanks) : IPayoutQuoter
 {
     /// <inheritdoc/>
     public async Task<PayoutQuote> QuoteAsync(Guid tenant, Money amount, Guid? beneficiaryId, CancellationToken cancellationToken)
@@ -151,9 +151,17 @@ public sealed class PayoutQuoter(IPayoutConnections connections, IBeneficiaryRep
             return PayoutQuote.Rejected(amount, PayoutRejection.InvalidRequest, Errors.InvalidRequest, provider);
         }
 
-        if (beneficiary is not null && (!beneficiary.IsActive || !string.Equals(beneficiary.Provider, provider, StringComparison.OrdinalIgnoreCase)))
+        if (beneficiary is not null && !beneficiary.IsActive)
         {
             return PayoutQuote.Rejected(amount, PayoutRejection.BeneficiaryNotFound, Errors.BeneficiaryCannotReceivePayouts, provider);
+        }
+
+        // The beneficiary keeps the clearing code of the catalog; the gateway pays it only if it lists that bank
+        // (pendings/809). No new value in the proto: the caller already branches on BeneficiaryNotFound, and the error
+        // tells why.
+        if (beneficiary is not null && await gatewayBanks.FindAsync(connection, beneficiary.BankCode, cancellationToken) is null)
+        {
+            return PayoutQuote.Rejected(amount, PayoutRejection.BeneficiaryNotFound, Errors.BeneficiaryBankIsNotPaidByGateway, provider);
         }
 
         var entry = await terms.FindAsync(provider, connection.Account.Country, amount.Currency, cancellationToken);

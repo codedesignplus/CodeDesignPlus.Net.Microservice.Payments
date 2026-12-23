@@ -1,0 +1,387 @@
+[
+  {
+    "Country": "CO",
+    "Code": "1001",
+    "Name": "Banco de Bogotá",
+    "LegalId": "860002964",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1002",
+    "Name": "Banco Popular",
+    "LegalId": "860007738",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1006",
+    "Name": "Itaú",
+    "LegalId": "890903937",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1007",
+    "Name": "Bancolombia",
+    "LegalId": "890903938",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1009",
+    "Name": "Citibank",
+    "LegalId": "860051135",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1010",
+    "Name": "HSBC",
+    "LegalId": "860001022",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1012",
+    "Name": "Banco GNB Sudameris",
+    "LegalId": "860050750",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1013",
+    "Name": "BBVA Colombia",
+    "LegalId": "860003020",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1014",
+    "Name": "Itaú (antes Helm Bank)",
+    "LegalId": "860007660",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1019",
+    "Name": "Scotiabank Colpatria S.A.",
+    "LegalId": "860034594",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1023",
+    "Name": "Banco de Occidente",
+    "LegalId": "890300279",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1031",
+    "Name": "Bancóldex S.A.",
+    "LegalId": "800149923",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1032",
+    "Name": "Banco Caja Social",
+    "LegalId": "860007335",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1040",
+    "Name": "Banco Agrario",
+    "LegalId": "800037800",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1047",
+    "Name": "Banco Mundo Mujer",
+    "LegalId": "900768933",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1051",
+    "Name": "Banco Davivienda",
+    "LegalId": "860034313",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1052",
+    "Name": "Banco AV Villas",
+    "LegalId": "860035827",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1053",
+    "Name": "Banco W S.A.",
+    "LegalId": "900378212",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1058",
+    "Name": "Banco Procredit Colombia",
+    "LegalId": "900200960",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1059",
+    "Name": "Bancamía S.A.",
+    "LegalId": "900215071",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1060",
+    "Name": "Banco Pichincha",
+    "LegalId": "890200756",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1061",
+    "Name": "Bancoomeva",
+    "LegalId": "900406150",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1062",
+    "Name": "Banco Falabella S.A.",
+    "LegalId": "900047981",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1063",
+    "Name": "Banco Finandina S.A.",
+    "LegalId": "860051894",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1064",
+    "Name": "Banco Multibank S.A.",
+    "LegalId": "860024414",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1065",
+    "Name": "Banco Santander de Negocios Colombia S.A.",
+    "LegalId": "900628110",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1066",
+    "Name": "Banco Cooperativo Coopcentral",
+    "LegalId": "890203088",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1067",
+    "Name": "Mibanco S.A.",
+    "LegalId": "860025971",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1069",
+    "Name": "Banco Serfinanza S.A.",
+    "LegalId": "860043186",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1070",
+    "Name": "Lulo Bank S.A.",
+    "LegalId": "901383474",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1071",
+    "Name": "Banco J.P. Morgan Colombia S.A.",
+    "LegalId": "900114346",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1121",
+    "Name": "Financiera Juriscoop S.A. Compañía de Financiamiento",
+    "LegalId": "900688066",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1283",
+    "Name": "Cooperativa Financiera de Antioquia",
+    "LegalId": "811022688",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1286",
+    "Name": "JFK Cooperativa Financiera",
+    "LegalId": "890907489",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1289",
+    "Name": "Cootrafa Cooperativa Financiera",
+    "LegalId": "890901176",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1291",
+    "Name": "Coofinep Cooperativa Financiera",
+    "LegalId": "890901177",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1292",
+    "Name": "Confiar Cooperativa Financiera",
+    "LegalId": "890981395",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1303",
+    "Name": "Giros y Finanzas CF",
+    "LegalId": "860006797",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1370",
+    "Name": "Coltefinanciera S.A.",
+    "LegalId": "890927034",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1507",
+    "Name": "Nequi",
+    "LegalId": "345544001",
+    "IsElectronicDeposit": true
+  },
+  {
+    "Country": "CO",
+    "Code": "1551",
+    "Name": "Daviplata",
+    "LegalId": "286013001",
+    "IsElectronicDeposit": true
+  },
+  {
+    "Country": "CO",
+    "Code": "1558",
+    "Name": "Credifinanciera S.A.",
+    "LegalId": "900200960",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1560",
+    "Name": "Pibank",
+    "LegalId": "890200756",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1637",
+    "Name": "Iris",
+    "LegalId": "811007729",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1801",
+    "Name": "Movii",
+    "LegalId": "901077952",
+    "IsElectronicDeposit": true
+  },
+  {
+    "Country": "CO",
+    "Code": "1802",
+    "Name": "Ding Tecnipagos S.A.",
+    "LegalId": "901119606",
+    "IsElectronicDeposit": true
+  },
+  {
+    "Country": "CO",
+    "Code": "1803",
+    "Name": "Powwi",
+    "LegalId": "901077411",
+    "IsElectronicDeposit": true
+  },
+  {
+    "Country": "CO",
+    "Code": "1804",
+    "Name": "Ualá",
+    "LegalId": "901502301",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1805",
+    "Name": "Banco BTG Pactual",
+    "LegalId": "901491551",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1808",
+    "Name": "Bold CF",
+    "LegalId": "901522349",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1809",
+    "Name": "Nu Bank",
+    "LegalId": "901658107",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1811",
+    "Name": "Rappipay",
+    "LegalId": "901526741",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1812",
+    "Name": "Coink",
+    "LegalId": "901198878",
+    "IsElectronicDeposit": true
+  },
+  {
+    "Country": "CO",
+    "Code": "1813",
+    "Name": "Santander Consumer",
+    "LegalId": "901551948",
+    "IsElectronicDeposit": false
+  },
+  {
+    "Country": "CO",
+    "Code": "1814",
+    "Name": "Global66",
+    "LegalId": "901429272",
+    "IsElectronicDeposit": true
+  }
+]

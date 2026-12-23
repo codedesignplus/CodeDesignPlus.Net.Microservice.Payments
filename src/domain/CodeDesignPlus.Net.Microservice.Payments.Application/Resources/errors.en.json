@@ -20,8 +20,6 @@
     "216": "Saved Card already exists",
     "217": "Saved Card not found",
     "218": "Tokenization failed",
-    "285": "The list of banks is required.",
-    "286": "The list of banks cannot contain empty entries.",
     "287": "Provide either the credit card or the PSE details, but not both.",
     "288": "The currency must be a three-letter uppercase ISO 4217 code.",
     "289": "The country must be a two-letter uppercase ISO 3166-1 alpha-2 code.",
@@ -68,10 +66,13 @@
     "399": "The gateway has no such source account for payouts: choose one of the ones it lists.",
     "400": "Connect the collection account to a gateway first: the minimum cannot be lower than the gateway's.",
     "401": "The gateway {0} does not pay third parties: leave the payout rate and minimum empty.",
-    "405": "The beneficiary cannot receive payments through the gateway: it is inactive or its bank is not from the gateway's list.",
+    "405": "The beneficiary cannot receive payments through the gateway: it is deactivated.",
     "406": "The amount is below the smallest payment the gateway accepts.",
     "407": "The balance of the account at the gateway does not cover the payment with its fee and taxes.",
     "408": "The gateway's daily limit for payments does not allow this one today.",
-    "409": "The bank is not in the gateway's list of banks."
+    "409": "That bank is not in the catalog of banks of the country.",
+    "411": "We could not find that bank in the catalog.",
+    "412": "There is already a bank with that code in that country.",
+    "413": "The gateway does not pay to the bank of this account."
   }
 }

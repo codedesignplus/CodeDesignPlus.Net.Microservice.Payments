@@ -46,7 +46,7 @@ public interface IPayoutProvider : IPaymentProvider
     /// </summary>
     /// <param name="credentials">The merchant account that pays; it must have payouts connected.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The banks, with the id the provider expects in a payout.</returns>
+    /// <returns>The banks, with the id the provider expects in a payout and their clearing code in the country.</returns>
     Task<IReadOnlyList<PayoutBank>> GetBanksAsync(MerchantCredentials credentials, CancellationToken cancellationToken);
 
     /// <summary>
@@ -172,4 +172,7 @@ public sealed record PayoutSubmission(string? BatchId, string? RejectionReason)
 /// </summary>
 /// <param name="Id">Id the provider expects in a payout.</param>
 /// <param name="Name">Name of the bank.</param>
-public sealed record PayoutBank(string Id, string Name);
+/// <param name="ClearingCode">The clearing code of the bank in its country (in Colombia, the ACH code): how a beneficiary,
+/// which stores the code of the catalog of banks, is matched to the provider's id (pendings/809). Null when the provider
+/// does not tell it, and then the bank cannot be matched.</param>
+public sealed record PayoutBank(string Id, string Name, string? ClearingCode);

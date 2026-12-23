@@ -2,7 +2,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.DataTrans
 
 namespace CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Queries.GetBeneficiaryByUserId;
 
-public class GetBeneficiaryByUserIdQueryHandler(IBeneficiaryRepository repository, IMapper mapper, IUserContext user) : IQueryHandler<GetBeneficiaryByUserIdQuery, BeneficiaryDto>
+public class GetBeneficiaryByUserIdQueryHandler(IBeneficiaryRepository repository, IMapper mapper, IUserContext user, IBeneficiaryPayability payability) : IQueryHandler<GetBeneficiaryByUserIdQuery, BeneficiaryDto>
 {
     public async ValueTask<BeneficiaryDto> Handle(GetBeneficiaryByUserIdQuery request, CancellationToken cancellationToken)
     {
@@ -12,6 +12,10 @@ public class GetBeneficiaryByUserIdQueryHandler(IBeneficiaryRepository repositor
 
         ApplicationGuard.IsNull(aggregate, Errors.BeneficiaryNotFound);
 
-        return mapper.Map<BeneficiaryDto>(aggregate);
+        var beneficiary = mapper.Map<BeneficiaryDto>(aggregate);
+
+        await payability.ApplyAsync(user.Tenant, [beneficiary], cancellationToken);
+
+        return beneficiary;
     }
 }

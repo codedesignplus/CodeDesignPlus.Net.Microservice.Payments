@@ -21,19 +21,4 @@ public class SoftDeleteTest
         Assert.Equal(deletedBy, card.DeletedBy);
         Assert.NotNull(card.DeletedAt);
     }
-
-    [Fact]
-    public void Bank_Delete_MarksTheBankAsDeleted()
-    {
-        // Arrange
-        var bank = BanksAggregate.Create(Guid.NewGuid(), "Bancolombia", "Commercial bank", "1007", true);
-
-        // Act
-        bank.Delete();
-
-        // Assert
-        Assert.True(bank.IsDeleted);
-        Assert.False(bank.IsActive);
-        Assert.NotNull(bank.DeletedAt);
-    }
 }

@@ -80,6 +80,11 @@ public static class MapsterConfigPayment
             .NewConfig()
             .MapWith(src => PaymentGatewayCountry.DataTransferObjects.PaymentGatewayCountryDto.From(src));
 
+        // The catalog of banks by country (pendings/809).
+        TypeAdapterConfig<BanksAggregate, BankDto>
+            .NewConfig()
+            .MapWith(src => BankDto.From(src));
+
         TypeAdapterConfig<SavedCardAggregate, SavedCardDto>
             .NewConfig()
             .MapWith(src => new SavedCardDto

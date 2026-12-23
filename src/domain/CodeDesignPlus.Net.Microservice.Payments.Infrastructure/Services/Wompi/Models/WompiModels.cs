@@ -692,6 +692,13 @@ public sealed class WompiBank
     /// </summary>
     [JsonProperty("name")]
     public string? Name { get; set; }
+
+    /// <summary>
+    /// The ACH code of the bank in Colombia: the clearing code the catalog of banks keys it by (pendings/809). Wompi sends
+    /// it as a number.
+    /// </summary>
+    [JsonProperty("achCode")]
+    public string? AchCode { get; set; }
 }
 
 /// <summary>

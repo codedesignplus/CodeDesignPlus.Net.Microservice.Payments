@@ -75,9 +75,6 @@
     "171": "Pse Response URL cannot be null or empty",
     "172": "Pse Response URL cannot be greater than 255 characters",
     "173": "Pse cannot be null",
-    "174": "Back Description is required",
-    "175": "Back Code is required",
-    "176": "Back Name is required",
     "177": "Id Payment Method cannot be empty",
     "178": "Name of Payment Method cannot be null or empty",
     "179": "Code of Payment Method cannot be null or empty",
@@ -189,6 +186,7 @@
     "387": "The instructions link must be a complete https address.",
     "402": "The id of the gateway batch is required.",
     "403": "The state of the payout reported by the gateway is required.",
-    "404": "The tax on the movement of a payout must be between 0 % and 100 %."
+    "404": "The tax on the movement of a payout must be between 0 % and 100 %.",
+    "410": "The identifier of the bank cannot be empty."
   }
 }

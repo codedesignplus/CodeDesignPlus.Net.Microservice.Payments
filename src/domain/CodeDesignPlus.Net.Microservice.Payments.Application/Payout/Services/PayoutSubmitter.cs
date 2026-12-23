@@ -37,7 +37,7 @@ public interface IPayoutSubmitter
 /// through <c>UpdateWithRetryAsync</c> and the events are published after the write (rule 59): the webhook, the request
 /// and the reconciliation job may touch the same payout at once.
 /// </remarks>
-public sealed class PayoutSubmitter(IPayoutRepository repository, IBeneficiaryRepository beneficiaries, IBeneficiaryAccountNumbers accountNumbers, IPubSub pubsub, ILogger<PayoutSubmitter> logger) : IPayoutSubmitter
+public sealed class PayoutSubmitter(IPayoutRepository repository, IBeneficiaryRepository beneficiaries, IBeneficiaryAccountNumbers accountNumbers, IGatewayBanks gatewayBanks, IPubSub pubsub, ILogger<PayoutSubmitter> logger) : IPayoutSubmitter
 {
     /// <inheritdoc/>
     public async Task<PayoutAggregate> SubmitAsync(PayoutAggregate payout, PayoutConnection connection, CancellationToken cancellationToken)
@@ -57,9 +57,17 @@ public sealed class PayoutSubmitter(IPayoutRepository repository, IBeneficiaryRe
             return await ApplyAsync(payout.Id, x => x.FailOnSubmission("The beneficiary is no longer active."), cancellationToken);
         }
 
+        // The beneficiary keeps the clearing code of the catalog; the gateway takes its own id (pendings/809).
+        var bank = await gatewayBanks.FindAsync(connection, beneficiary.BankCode, cancellationToken);
+
+        if (bank is null)
+        {
+            return await ApplyAsync(payout.Id, x => x.FailOnSubmission("The gateway does not pay to the bank of the beneficiary."), cancellationToken);
+        }
+
         var accountNumber = await accountNumbers.OpenAsync(payout.Tenant, beneficiary.SealedAccountNumber, cancellationToken);
 
-        var order = new PayoutOrder(payout.Id, payout.Amount, new PayoutBeneficiaryAccount(beneficiary.DocumentType, beneficiary.DocumentNumber, beneficiary.BankCode, beneficiary.AccountType, accountNumber, beneficiary.HolderName, beneficiary.IsLegalEntity, beneficiary.Email));
+        var order = new PayoutOrder(payout.Id, payout.Amount, new PayoutBeneficiaryAccount(beneficiary.DocumentType, beneficiary.DocumentNumber, bank.Id, beneficiary.AccountType, accountNumber, beneficiary.HolderName, beneficiary.IsLegalEntity, beneficiary.Email));
 
         var submission = await connection.Gateway.SubmitAsync(order, connection.Credentials, cancellationToken);
 

@@ -75,9 +75,6 @@
     "171": "L'URL de réponse PSE est obligatoire.",
     "172": "L'URL de réponse PSE ne peut pas dépasser 255 caractères.",
     "173": "Les données PSE sont obligatoires.",
-    "174": "La description de la banque est obligatoire.",
-    "175": "Le code de la banque est obligatoire.",
-    "176": "Le nom de la banque est obligatoire.",
     "177": "L'identifiant du moyen de paiement est obligatoire.",
     "178": "Le nom du moyen de paiement est obligatoire.",
     "179": "Le code du moyen de paiement est obligatoire.",
@@ -189,6 +186,7 @@
     "387": "Le lien des instructions doit être une adresse https complète.",
     "402": "L'identifiant du lot de la passerelle est obligatoire.",
     "403": "L'état du paiement communiqué par la passerelle est obligatoire.",
-    "404": "La taxe sur le mouvement d'un paiement à un tiers doit être comprise entre 0 % et 100 %."
+    "404": "La taxe sur le mouvement d'un paiement à un tiers doit être comprise entre 0 % et 100 %.",
+    "410": "L'identifiant de la banque ne peut pas être vide."
   }
 }

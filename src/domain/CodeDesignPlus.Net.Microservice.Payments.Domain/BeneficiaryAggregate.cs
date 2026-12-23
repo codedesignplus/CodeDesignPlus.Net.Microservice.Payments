@@ -9,8 +9,9 @@ namespace CodeDesignPlus.Net.Microservice.Payments.Domain;
 /// <remarks>
 /// The account number is sealed with the Vault's Transit engine under the tenant's context: Mongo keeps only the
 /// ciphertext and its last four characters, it never travels in events or responses and it is opened only to send a
-/// payout (pendings/660, D9). When the bank comes from the list of a gateway that pays third parties, the beneficiary
-/// remembers which gateway: its bank id means nothing to another one.
+/// payout (pendings/660, D9). The bank is the clearing code of the catalog of banks of the country, never the id of a
+/// gateway: each gateway translates it when it quotes and pays, so the account outlives a change of gateway and can be
+/// registered before any is connected (pendings/809).
 /// </remarks>
 public class BeneficiaryAggregate(Guid id) : AggregateRootBase(id)
 {
@@ -20,7 +21,7 @@ public class BeneficiaryAggregate(Guid id) : AggregateRootBase(id)
     public Guid? UserId { get; private set; }
 
     /// <summary>
-    /// The bank, as the list of banks names it (the gateway's id when <see cref="Provider"/> is set).
+    /// The bank: its clearing code in the catalog of banks of <see cref="Country"/> (in Colombia, the ACH code).
     /// </summary>
     public string BankCode { get; private set; } = null!;
 
@@ -68,11 +69,6 @@ public class BeneficiaryAggregate(Guid id) : AggregateRootBase(id)
     /// Where the gateway notifies the holder of each payment; optional.
     /// </summary>
     public string? Email { get; private set; }
-
-    /// <summary>
-    /// Code of the gateway whose list of banks <see cref="BankCode"/> comes from; null when it was written by hand.
-    /// </summary>
-    public string? Provider { get; private set; }
 
     /// <summary>
     /// ISO 3166-1 alpha-2 country of the account.
@@ -187,7 +183,6 @@ public class BeneficiaryAggregate(Guid id) : AggregateRootBase(id)
         HolderName = account.HolderName.Trim();
         IsLegalEntity = account.IsLegalEntity;
         Email = string.IsNullOrWhiteSpace(account.Email) ? null : account.Email.Trim();
-        Provider = string.IsNullOrWhiteSpace(account.Provider) ? null : account.Provider.Trim();
         Country = account.Country.Trim().ToUpperInvariant();
         Currency = account.Currency.Trim().ToUpperInvariant();
         SwiftBic = account.SwiftBic;
@@ -200,7 +195,7 @@ public class BeneficiaryAggregate(Guid id) : AggregateRootBase(id)
 /// <summary>
 /// The bank account of a beneficiary as it is stored, with the number already sealed.
 /// </summary>
-/// <param name="BankCode">The bank, as the list of banks names it.</param>
+/// <param name="BankCode">The clearing code of the bank in the catalog of its country.</param>
 /// <param name="BankName">The name of the bank.</param>
 /// <param name="AccountType">Savings or checking.</param>
 /// <param name="SealedAccountNumber">The number sealed by Transit.</param>
@@ -210,13 +205,12 @@ public class BeneficiaryAggregate(Guid id) : AggregateRootBase(id)
 /// <param name="HolderName">The holder.</param>
 /// <param name="IsLegalEntity">Whether the holder is a company and not a natural person.</param>
 /// <param name="Email">Where the gateway notifies the holder; optional.</param>
-/// <param name="Provider">The gateway whose list of banks the bank comes from; null when written by hand.</param>
 /// <param name="Country">ISO 3166-1 alpha-2 country.</param>
 /// <param name="Currency">ISO 4217 currency.</param>
 /// <param name="SwiftBic">SWIFT/BIC, optional.</param>
 /// <param name="Iban">IBAN, optional.</param>
 /// <param name="RoutingNumber">Routing number, optional.</param>
-public sealed record BeneficiaryBankAccount(string BankCode, string BankName, AccountType AccountType, string SealedAccountNumber, string AccountNumberHint, string DocumentType, string DocumentNumber, string HolderName, bool IsLegalEntity, string? Email, string? Provider, string Country, string Currency, string? SwiftBic, string? Iban, string? RoutingNumber)
+public sealed record BeneficiaryBankAccount(string BankCode, string BankName, AccountType AccountType, string SealedAccountNumber, string AccountNumberHint, string DocumentType, string DocumentNumber, string HolderName, bool IsLegalEntity, string? Email, string Country, string Currency, string? SwiftBic, string? Iban, string? RoutingNumber)
 {
     /// <summary>
     /// Never prints the sealed number nor the document.

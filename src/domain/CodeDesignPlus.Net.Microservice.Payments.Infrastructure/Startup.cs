@@ -4,6 +4,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Gateways;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Common.Options;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Commands;
+using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Beneficiary.Commands;
 using CodeDesignPlus.Net.Microservice.Payments.Application.Payout.Services;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services;
@@ -60,10 +61,13 @@ public class Startup : IStartup
         services.AddScoped<IPayoutConnections, PayoutConnections>();
         services.AddScoped<IBeneficiaryAccountNumbers, BeneficiaryAccountNumbers>();
         services.AddScoped<IBeneficiaryAccountBuilder, BeneficiaryAccountBuilder>();
+        services.AddScoped<IGatewayBanks, GatewayBanks>();
+        services.AddScoped<IBeneficiaryPayability, BeneficiaryPayability>();
         services.AddScoped<IPayoutQuoter, PayoutQuoter>();
         services.AddScoped<IPayoutSubmitter, PayoutSubmitter>();
 
         // Seeds only where Seed:Country is configured: the worker (pendings/792).
         services.AddHostedService<Seeds.PaymentGatewayCountrySeedService>();
+        services.AddHostedService<Seeds.BankSeedService>();
     }
 }

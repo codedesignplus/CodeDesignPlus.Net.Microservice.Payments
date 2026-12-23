@@ -20,8 +20,6 @@
     "216": "Esse cartão já está salvo.",
     "217": "Não encontramos esse cartão salvo.",
     "218": "Não foi possível tokenizar o cartão.",
-    "285": "A lista de bancos é obrigatória.",
-    "286": "A lista de bancos não pode conter entradas vazias.",
     "287": "Informe os dados do cartão ou os do PSE, mas não os dois.",
     "288": "A moeda deve ser um código ISO 4217 de três letras maiúsculas.",
     "289": "O país deve ser um código ISO 3166-1 alfa-2 de duas letras maiúsculas.",
@@ -68,10 +66,13 @@
     "399": "O gateway não tem essa conta de origem para os pagamentos a terceiros: escolha uma das que ele lista.",
     "400": "Conecte primeiro a conta de recebimento a um gateway: o mínimo não pode ser menor que o do gateway.",
     "401": "O gateway {0} não faz pagamentos a terceiros: deixe vazios a tarifa e o mínimo dos pagamentos a terceiros.",
-    "405": "O beneficiário não pode receber pagamentos pelo gateway: está inativo ou o banco não é da lista do gateway.",
+    "405": "O beneficiário não pode receber pagamentos pelo gateway: está desativado.",
     "406": "O valor é menor que o menor pagamento que o gateway aceita.",
     "407": "O saldo da conta no gateway não cobre o pagamento com sua tarifa e impostos.",
     "408": "O limite diário de pagamentos do gateway não permite este pagamento hoje.",
-    "409": "O banco não está na lista de bancos do gateway."
+    "409": "Esse banco não está no catálogo de bancos do país.",
+    "411": "Não encontramos esse banco no catálogo.",
+    "412": "Já existe um banco com esse código nesse país.",
+    "413": "O gateway não paga ao banco desta conta."
   }
 }

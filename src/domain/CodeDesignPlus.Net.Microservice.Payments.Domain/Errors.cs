@@ -88,11 +88,7 @@ public class Errors : IErrorCodes
     public static readonly Error PseResponseUrlCannotBeGreaterThan255Characters = new("172");
     public static readonly Error PseCannotBeNull = new("173");
 
-    public static readonly Error BackDescriptionRequired = new("174");
-
-    public static readonly Error BackCodeRequired = new("175");
-
-    public static readonly Error BackNameRequired = new("176");
+    // 174, 175 and 176 were of the bank list of PayU, replaced by the catalog of banks by country (pendings/809). Not reused.
 
     public static readonly Error IdPaymentMethodCannotBeEmpty = new("177");
     public static readonly Error NameOfPaymentMethodCannotBeNullOrEmpty = new("178");
@@ -255,4 +251,7 @@ public class Errors : IErrorCodes
     public static readonly Error PaymentGatewayCountryMinimumMustBePositive = new("385");
     public static readonly Error PaymentGatewayCountryAmountsMustBeInItsCurrency = new("386");
     public static readonly Error PaymentGatewayCountryInstructionsUrlIsInvalid = new("387");
+
+    // Catalog of banks by country (pendings/809)
+    public static readonly Error BankIdCannotBeEmpty = new("410");
 }

@@ -20,7 +20,7 @@ public class BeneficiaryDto : IDtoBase
     public Guid? UserId { get; set; }
 
     /// <summary>
-    /// The code of the bank, from the list of banks.
+    /// The clearing code of the bank in the catalog of banks of the country (in Colombia, the ACH code).
     /// </summary>
     /// <example>1007</example>
     public string BankCode { get; set; } = null!;
@@ -36,10 +36,6 @@ public class BeneficiaryDto : IDtoBase
     /// </summary>
     public AccountType AccountType { get; set; }
 
-    /// <summary>
-    /// The number of the bank account.
-    /// </summary>
-    /// <example>04512345678</example>
     /// <summary>
     /// The last four characters of the account number behind a mask; the number itself is sealed and never answered.
     /// </summary>
@@ -74,10 +70,18 @@ public class BeneficiaryDto : IDtoBase
     public string? Email { get; set; }
 
     /// <summary>
-    /// The gateway whose list of banks the bank comes from; null when it was written by hand and the beneficiary cannot be
-    /// paid through a gateway until it is edited.
+    /// The gateway the tenant pays third parties through, when it can pay this beneficiary (<see cref="PayableByGateway"/>);
+    /// null otherwise. Kept for the screens published before <see cref="PayableByGateway"/> (pendings/809).
     /// </summary>
+    /// <example>Wompi</example>
     public string? Provider { get; set; }
+
+    /// <summary>
+    /// Whether the tenant has payments to third parties connected, the beneficiary is active and the gateway pays to its
+    /// bank. When false, its payments are registered by hand.
+    /// </summary>
+    /// <example>true</example>
+    public bool PayableByGateway { get; set; }
 
     /// <summary>
     /// The country of the account, as an ISO 3166-1 alpha-2 code.

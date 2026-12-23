@@ -20,8 +20,6 @@
     "216": "Esa tarjeta ya está guardada.",
     "217": "No encontramos esa tarjeta guardada.",
     "218": "No se pudo tokenizar la tarjeta.",
-    "285": "La lista de bancos es obligatoria.",
-    "286": "La lista de bancos no puede traer entradas vacías.",
     "287": "Indica los datos de la tarjeta o los de PSE, pero no los dos.",
     "288": "La moneda debe ser un código ISO 4217 de tres letras en mayúscula.",
     "289": "El país debe ser un código ISO 3166-1 alfa-2 de dos letras en mayúscula.",
@@ -68,10 +66,13 @@
     "399": "La pasarela no tiene esa cuenta de origen para los pagos a terceros: elige una de las que lista.",
     "400": "Conecta primero la cuenta de recaudo a una pasarela: el mínimo no puede ser menor que el de la pasarela.",
     "401": "La pasarela {0} no hace pagos a terceros: deja vacíos la tarifa y el mínimo de los pagos a terceros.",
-    "405": "El beneficiario no puede recibir pagos por la pasarela: está inactivo o su banco no es de la lista de la pasarela.",
+    "405": "El beneficiario no puede recibir pagos por la pasarela: está desactivado.",
     "406": "El valor es menor que el pago más pequeño que acepta la pasarela.",
     "407": "El saldo de la cuenta en la pasarela no alcanza para el pago con su tarifa e impuestos.",
     "408": "El límite diario de pagos de la pasarela no permite este pago hoy.",
-    "409": "El banco no está en la lista de bancos de la pasarela."
+    "409": "Ese banco no está en el catálogo de bancos del país.",
+    "411": "No encontramos ese banco en el catálogo.",
+    "412": "Ya hay un banco con ese código en ese país.",
+    "413": "La pasarela no le paga al banco de esta cuenta."
   }
 }

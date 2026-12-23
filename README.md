@@ -302,13 +302,20 @@ Read-only catalog of available payment methods per provider. Used by frontends t
 | --- | --- | --- | --- |
 | GET | `/api/PaymentMethod/{provider}` | List payment methods for a provider, optionally filtered by type | Anonymous |
 
-### Banks (PSE Directory)
+### Banks (catalog by country)
 
-Read-only bank directory for PSE bank transfer flow. Users select their bank before being redirected.
+The catalog of banks by country, administered by the Super Admin and seeded from `Seeds/seed-<country>-banks.json`
+(reconciled by country and code on every start of the worker). Each bank is keyed by its clearing code in its country
+(in Colombia, the ACH code): a beneficiary stores that code, and each gateway translates it to its own id when it quotes
+and pays. Banks are deactivated, never deleted (pendings/809).
 
 | Method | Path | Description | Auth |
 | --- | --- | --- | --- |
-| GET | `/api/Bank` | List all active banks available for PSE transfers | Anonymous |
+| GET | `/api/Bank` | List the catalog with criteria (`filters=Country=CO`) | Bearer |
+| GET | `/api/Bank/{id}` | Get a bank | Bearer |
+| POST | `/api/Bank` | Add a bank to a country (`id`, `country`, `code`, `name`, `legalId`, `isElectronicDeposit`) | Bearer |
+| PUT | `/api/Bank/{id}` | Change its name, legal id, kind and whether it is active | Bearer |
+| GET | `/api/Beneficiary/banks` | Active banks of the tenant's country, each with `paidByGateway` | Bearer |
 
 ### gRPC
 

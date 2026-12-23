@@ -22,6 +22,7 @@ public class PayoutQuoterTest
     private readonly Mock<IPayoutProvider> gateway = new();
     private readonly Mock<IPayoutConnections> connections = new();
     private readonly Mock<IBeneficiaryRepository> beneficiaries = new();
+    private readonly Mock<IGatewayBanks> gatewayBanks = new();
 
     public PayoutQuoterTest()
     {
@@ -79,11 +80,41 @@ public class PayoutQuoterTest
     }
 
     [Fact]
-    public async Task QuoteAsync_BeneficiaryWithABankWrittenByHand_CannotBePaidThroughTheGateway()
+    public async Task QuoteAsync_BeneficiaryAtABankTheGatewayPays_IsQuoted()
+    {
+        // Arrange: the beneficiary stores the ACH code of the catalog, never the gateway's id (pendings/809).
+        var beneficiaryId = UseBeneficiary("1007");
+        gatewayBanks.Setup(x => x.FindAsync(It.IsAny<PayoutConnection>(), "1007", It.IsAny<CancellationToken>())).ReturnsAsync(new PayoutBank("fe0dc841-bancolombia", "Bancolombia", "1007"));
+
+        // Act
+        var quote = await Quoter().QuoteAsync(TestData.Tenant, Amount, beneficiaryId, CancellationToken.None);
+
+        // Assert
+        Assert.Equal(PayoutRejection.None, quote.Rejection);
+    }
+
+    [Fact]
+    public async Task QuoteAsync_BeneficiaryAtABankTheGatewayDoesNotPay_IsRejectedSayingWhy()
+    {
+        // Arrange
+        var beneficiaryId = UseBeneficiary("1047");
+        gatewayBanks.Setup(x => x.FindAsync(It.IsAny<PayoutConnection>(), "1047", It.IsAny<CancellationToken>())).ReturnsAsync((PayoutBank?)null);
+
+        // Act
+        var quote = await Quoter().QuoteAsync(TestData.Tenant, Amount, beneficiaryId, CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutRejection.BeneficiaryNotFound, Errors.BeneficiaryBankIsNotPaidByGateway.Code), (quote.Rejection, quote.Error?.Code));
+    }
+
+    [Fact]
+    public async Task QuoteAsync_DeactivatedBeneficiary_CannotBePaidThroughTheGateway()
     {
         // Arrange
         var beneficiaryId = Guid.NewGuid();
-        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "900123456", "Aseo SAS", provider: null)));
+        var beneficiary = BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "900123456", "Aseo SAS"));
+        beneficiary.Deactivate();
+        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(beneficiary);
 
         // Act
         var quote = await Quoter().QuoteAsync(TestData.Tenant, Amount, beneficiaryId, CancellationToken.None);
@@ -105,6 +136,15 @@ public class PayoutQuoterTest
         Assert.Equal(PayoutRejection.PayoutsNotConnected, quote.Rejection);
     }
 
+    private Guid UseBeneficiary(string bankCode)
+    {
+        var beneficiaryId = Guid.NewGuid();
+
+        beneficiaries.Setup(x => x.FindAsync<BeneficiaryAggregate>(beneficiaryId, TestData.Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(BeneficiaryAggregate.Create(beneficiaryId, TestData.Tenant, null, TestData.BankAccount("NIT", "900123456", "Aseo SAS", bankCode)));
+
+        return beneficiaryId;
+    }
+
     private void UseBalance(long balance) => gateway
         .Setup(x => x.GetSourceAccountsAsync(It.IsAny<MerchantAccountEnvironment>(), It.IsAny<CredentialValues>(), "COP", It.IsAny<CancellationToken>()))
         .ReturnsAsync([new PayoutSourceAccountOption("WOMPI_ACCOUNT", PayoutsSourceAccountKind.GatewayWallet, null, null, null, PayoutSourceAccountStatus.Active, Money.FromLong(balance, "COP"), true)]);
@@ -118,7 +158,7 @@ public class PayoutQuoterTest
         var entry = TestData.WompiColombia();
         entry.CompleteFrom(SeededTerms());
 
-        return new PayoutQuoter(connections.Object, beneficiaries.Object, TestData.Terms(entry));
+        return new PayoutQuoter(connections.Object, beneficiaries.Object, TestData.Terms(entry), gatewayBanks.Object);
 
         static PaymentGatewayCountryTerms SeededTerms() => new(true, ProviderFeeSchedule.Create(ProviderFeeRate.Create(265, Money.FromLong(70_000L, "COP"), 1900), []), ProviderFeeRate.Create(40, Money.FromLong(184_900L, "COP"), 1900), Money.FromLong(150_000L, "COP"), Money.FromLong(100L, "COP"), null) { PayoutTransactionTaxBasisPoints = 40 };
     }

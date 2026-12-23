@@ -41,11 +41,7 @@ public class Errors: IErrorCodes
 
     // 219 y 220 eran de la configuración de pasarela por copropiedad, retirada en el plan 186. No se reutilizan.
 
-    /// <summary>La lista de bancos es obligatoria.</summary>
-    public static readonly Error BanksListIsRequired = new("285");
-
-    /// <summary>La lista de bancos no puede traer entradas vacías.</summary>
-    public static readonly Error BanksListHasEmptyEntries = new("286");
+    // 285 and 286 were of the synchronization of the bank list of PayU, retired in pendings/809. Not reused.
 
     /// <summary>Indica los datos de la tarjeta o los de PSE, pero no los dos.</summary>
     public static readonly Error PaymentMethodIsAmbiguous = new("287");
@@ -131,4 +127,9 @@ public class Errors: IErrorCodes
     public static readonly Error BeneficiaryBankIsNotListed = new("409");
     public static readonly Error MerchantAccountHasNoGateway = new("400");
     public static readonly Error PaymentGatewayCannotPayThirdPartiesInCatalog = new("401");
+
+    // Catalog of banks by country (pendings/809)
+    public static readonly Error BankNotFound = new("411");
+    public static readonly Error BankAlreadyExists = new("412");
+    public static readonly Error BeneficiaryBankIsNotPaidByGateway = new("413");
 }
