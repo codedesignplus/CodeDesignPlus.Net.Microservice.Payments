@@ -13,6 +13,7 @@ using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Comma
 using CodeDesignPlus.Net.Exceptions;
 using CodeDesignPlus.Net.Microservice.Payments.Infrastructure.Services;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Queries.GetMerchantAccount;
+using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.Queries.GetMerchantAccountStatus;
 using CodeDesignPlus.Net.Security.Abstractions;
 using CodeDesignPlus.Net.Microservice.Payments.Application.MerchantAccount.DataTransferObjects;
 
@@ -52,6 +53,28 @@ public class MerchantAccountController(IMediator mediator, IUserContext user) : 
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetMerchantAccountQuery(user.Tenant), cancellationToken);
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Gets where the collection account stands
+    /// </summary>
+    /// <remarks>
+    /// For whoever follows the account without administering it: the gateway, the merchant, the environment, the status and
+    /// its last validation, the rates and minimums, and the same of the payouts with their source account behind a mask. It
+    /// carries no credential at all (neither the value of a public key nor the last characters of a secret) and no URL of
+    /// the gateway's events; <c>GET</c> on the account brings them for whoever connects it. A tenant that has not connected
+    /// a gateway yet gets status <c>PendingConnection</c>.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Where the collection account stands, without credentials.</returns>
+    [HttpGet("status")]
+    [Description("Consultar el estado de la cuenta de recaudo")]
+    [ProducesResponseType<MerchantAccountStatusDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStatus(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetMerchantAccountStatusQuery(user.Tenant), cancellationToken);
 
         return Ok(result);
     }
