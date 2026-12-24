@@ -167,6 +167,36 @@ public class WompiClientTest
     }
 
     [Fact]
+    public async Task GetPayoutTransactionsAsync_FailureReasonAsObject_ReadsItsCodeAndMessage()
+    {
+        // Arrange: production answers the reason as an object, not as the string of the OpenAPI (24-dic-2026).
+        handler.Answer = """{"data":{"pages":1,"records":[{"id":"trx-1","amountInCents":20833,"status":"FAILED","fee":null,"reference":"ref-1","failureReason":{"code":"C01","message":"La cuenta no existe o está inactiva"}}]}}""";
+
+        // Act
+        var transaction = Assert.Single(await Client().GetPayoutTransactionsAsync(PayoutsCredentials(), "batch-1", CancellationToken.None));
+
+        // Assert
+        Assert.Equal(("FAILED", "C01 La cuenta no existe o está inactiva"), (transaction.Status, transaction.FailureReason?.Text));
+    }
+
+    [Theory]
+    [InlineData("""{"code":"MOL-5021","description":"El monto es menor al mínimo"}""", "MOL-5021 El monto es menor al mínimo")]
+    [InlineData("\"Cuenta inactiva\"", "Cuenta inactiva")]
+    [InlineData("null", null)]
+    [InlineData("[\"R1\"]", "[\"R1\"]")]
+    public async Task GetPayoutTransactionsAsync_FailureReasonInAnyShape_IsReadWithoutFailing(string failureReason, string? expected)
+    {
+        // Arrange
+        handler.Answer = $$$"""{"data":{"pages":1,"records":[{"id":"trx-1","amountInCents":100,"status":"FAILED","failureReason":{{{failureReason}}}}]}}""";
+
+        // Act
+        var transaction = Assert.Single(await Client().GetPayoutTransactionsAsync(PayoutsCredentials(), "batch-1", CancellationToken.None));
+
+        // Assert
+        Assert.Equal(expected, transaction.FailureReason?.Text);
+    }
+
+    [Fact]
     public async Task GetPayoutLimitsAsync_Answer_ReadsWhatIsLeftToday()
     {
         // Arrange

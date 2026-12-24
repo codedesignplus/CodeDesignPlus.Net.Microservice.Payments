@@ -508,8 +508,14 @@ public sealed class WompiPayoutTransactionState
     /// <summary>
     /// Why it failed; often null even when it did.
     /// </summary>
+    /// <remarks>
+    /// The OpenAPI of Wompi declares it a string, but production answers an object with the code and the message of the
+    /// bank (24-dic-2026, a batch rejected by the bank): read as a string, the whole state could not be read and the
+    /// payout stayed open (pendings/660).
+    /// </remarks>
     [JsonProperty("failureReason")]
-    public string? FailureReason { get; set; }
+    [JsonConverter(typeof(WompiPayoutFailureReasonConverter))]
+    public WompiPayoutFailureReason? FailureReason { get; set; }
 
     /// <summary>
     /// When the bank applied it.
@@ -729,4 +735,59 @@ public sealed class WompiPaymentMethodExtra
     /// </summary>
     [JsonProperty("card_type")]
     public string? CardType { get; set; }
+}
+
+/// <summary>
+/// Why Wompi says a payout transaction failed: the code and the message of the bank or of Wompi.
+/// </summary>
+/// <param name="Code">The code of the failure, when it is given (<c>C01</c>, <c>MOL-5021</c>…).</param>
+/// <param name="Message">What it means, as Wompi writes it.</param>
+public sealed record WompiPayoutFailureReason(string? Code, string? Message)
+{
+    /// <summary>
+    /// The code and the message in one line, or null when neither says anything.
+    /// </summary>
+    public string? Text => string.Join(" ", new[] { Code, Message }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim())) is { Length: > 0 } text ? text : null;
+}
+
+/// <summary>
+/// Reads the failure reason of a payout transaction in every shape Wompi answers it: a text, or an object with
+/// <c>code</c> and <c>message</c> (payouts) or <c>description</c> (BRE-B).
+/// </summary>
+/// <remarks>
+/// Any other shape is kept as its raw JSON: an unexpected reason must never stop the state of the payout from being read.
+/// </remarks>
+public sealed class WompiPayoutFailureReasonConverter : JsonConverter<WompiPayoutFailureReason?>
+{
+    /// <inheritdoc/>
+    public override WompiPayoutFailureReason? ReadJson(JsonReader reader, Type objectType, WompiPayoutFailureReason? existingValue, bool hasExistingValue, Newtonsoft.Json.JsonSerializer serializer)
+    {
+        var token = Newtonsoft.Json.Linq.JToken.Load(reader);
+
+        return token.Type switch
+        {
+            Newtonsoft.Json.Linq.JTokenType.Null or Newtonsoft.Json.Linq.JTokenType.Undefined => null,
+            Newtonsoft.Json.Linq.JTokenType.String => string.IsNullOrWhiteSpace((string?)token) ? null : new WompiPayoutFailureReason(null, (string?)token),
+            Newtonsoft.Json.Linq.JTokenType.Object => new WompiPayoutFailureReason(token.Value<string>("code"), token.Value<string>("message") ?? token.Value<string>("description")),
+            _ => new WompiPayoutFailureReason(null, token.ToString(Formatting.None))
+        };
+    }
+
+    /// <inheritdoc/>
+    public override void WriteJson(JsonWriter writer, WompiPayoutFailureReason? value, Newtonsoft.Json.JsonSerializer serializer)
+    {
+        if (value is null)
+        {
+            writer.WriteNull();
+
+            return;
+        }
+
+        writer.WriteStartObject();
+        writer.WritePropertyName("code");
+        writer.WriteValue(value.Code);
+        writer.WritePropertyName("message");
+        writer.WriteValue(value.Message);
+        writer.WriteEndObject();
+    }
 }

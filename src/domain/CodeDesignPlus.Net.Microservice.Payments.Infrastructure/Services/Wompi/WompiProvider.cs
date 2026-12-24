@@ -323,7 +323,7 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
             _ => PayoutStatus.Processing
         };
 
-        var reason = status == PayoutStatus.Failed ? transaction?.FailureReason ?? batch.StatusMessage ?? batch.Status : null;
+        var reason = status == PayoutStatus.Failed ? transaction?.FailureReason?.Text ?? batch.StatusMessage ?? batch.Status : null;
 
         return new ProviderPayoutState(status, transaction?.Id, charges, appliedAt, reason);
     }
