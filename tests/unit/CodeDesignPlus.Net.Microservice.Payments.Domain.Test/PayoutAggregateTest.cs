@@ -72,6 +72,22 @@ public class PayoutAggregateTest
     }
 
     [Fact]
+    public void ApplyProviderState_FailedAfterAReadingWithCharges_PublishesTheFailureWithoutThem()
+    {
+        // Arrange: while it was processing the gateway reported what it would charge; then the bank rejected it (24-dic-2026).
+        var payout = Submitted();
+        payout.ApplyProviderState(new ProviderPayoutState(PayoutStatus.Processing, "trx-1", Charges(), null, null));
+        payout.GetAndClearEvents();
+
+        // Act
+        payout.ApplyProviderState(new ProviderPayoutState(PayoutStatus.Failed, "trx-1", null, null, "El número de identificación no coincide con el de la cuenta indicada"));
+
+        // Assert
+        var failed = payout.GetAndClearEvents().OfType<PayoutFailedDomainEvent>().Single();
+        Assert.Equal((true, true), (payout.Charges is null, failed.Charges is null));
+    }
+
+    [Fact]
     public void FailOnSubmission_RefusedByTheGateway_PublishesTheFailureWithItsReason()
     {
         // Arrange

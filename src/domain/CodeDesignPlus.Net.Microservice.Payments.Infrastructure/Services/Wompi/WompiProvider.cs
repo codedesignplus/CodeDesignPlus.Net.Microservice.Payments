@@ -301,6 +301,11 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
     /// The batch says whether it waits for an approver (<c>PENDING_APPROVAL</c>) or was refused as a whole
     /// (<c>NOT_APPROVED</c>, <c>REJECTED</c>); the transaction says whether the money arrived and what Wompi charged.
     /// The charges are taken as Wompi reports them: <c>totalInCents</c> is the amount plus every charge.
+    /// <para>
+    /// A failed payout carries no charges: Wompi charges «por transacción exitosa» (docs/wompi/pagos-a-terceros), and the
+    /// <c>fee</c> of a failed transaction is what it would have charged. Taking it put a fee in the books that the balance of
+    /// the Wompi Cuenta never paid (Kappali pendings/660, 24-dic-2026).
+    /// </para>
     /// </remarks>
     public async Task<ProviderPayoutState> GetPayoutStateAsync(MerchantCredentials credentials, string batchId, string currency, CancellationToken cancellationToken)
     {
@@ -311,7 +316,6 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
         var transactions = await client.GetPayoutTransactionsAsync(credentials, batchId, cancellationToken);
         var transaction = transactions.FirstOrDefault();
 
-        var charges = transaction?.Fee is { } fee ? await ChargesOfAsync(fee, transaction.AmountInCents, currency, cancellationToken) : null;
         var appliedAt = transaction?.AppliedAt is { } applied ? Instant.FromDateTimeOffset(applied) : (Instant?)null;
 
         var status = (BatchStatus: batch.Status?.Trim().ToUpperInvariant(), TransactionStatus: transaction?.Status?.Trim().ToUpperInvariant()) switch
@@ -324,6 +328,8 @@ public sealed class WompiProvider(IWompiClient client, ICurrencyGrpc currencyGrp
         };
 
         var reason = status == PayoutStatus.Failed ? transaction?.FailureReason?.Text ?? batch.StatusMessage ?? batch.Status : null;
+
+        var charges = status != PayoutStatus.Failed && transaction?.Fee is { } fee ? await ChargesOfAsync(fee, transaction.AmountInCents, currency, cancellationToken) : null;
 
         return new ProviderPayoutState(status, transaction?.Id, charges, appliedAt, reason);
     }

@@ -469,10 +469,11 @@ public class WompiProviderTest
     }
 
     [Fact]
-    public async Task GetPayoutStateAsync_BatchRejectedAndTransactionFailed_IsFailedWithTheBankReason()
+    public async Task GetPayoutStateAsync_BatchRejectedAndTransactionFailed_IsFailedWithTheBankReasonAndNoCharges()
     {
-        // Arrange: the batch of 24-dic-2026, «Error al procesar» with its only transaction «Rechazado» and no fee.
-        UsePayout("REJECTED", new WompiPayoutTransactionState { Id = "trx-1", Status = "FAILED", AmountInCents = 20_833L, FailureReason = new WompiPayoutFailureReason("C01", "El número de identificación no coincide con el de la cuenta indicada") });
+        // Arrange: the batch of 24-dic-2026, «Error al procesar» with its only transaction «Rechazado». Its fee is what Wompi
+        // would have charged: the balance of the Wompi Cuenta did not move.
+        UsePayout("REJECTED", new WompiPayoutTransactionState { Id = "trx-1", Status = "FAILED", AmountInCents = 20_833L, Fee = new WompiPayoutFee { FeeInCents = 184_900L, DynamicFeeInCents = 84L, VatInCents = 35_147L, TotalInCents = 240_964L }, FailureReason = new WompiPayoutFailureReason("C01", "El número de identificación no coincide con el de la cuenta indicada") });
 
         // Act
         var state = await Provider().GetPayoutStateAsync(PayoutsCredentials(), "batch-1", "COP", CancellationToken.None);

@@ -208,7 +208,9 @@ public class PayoutAggregate(Guid id) : AggregateRootBase(id), IVersionedAggrega
             ProviderTransactionId = state.TransactionId;
         }
 
-        if (state.Charges is not null)
+        // A failed payout keeps only what the gateway says it charged for the failure: what an earlier reading reported was
+        // what it would charge if it paid, never money that left the account.
+        if (state.Charges is not null || state.Status == PayoutStatus.Failed)
         {
             Charges = state.Charges;
         }
