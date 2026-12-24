@@ -472,13 +472,13 @@ public class WompiProviderTest
     public async Task GetPayoutStateAsync_BatchRejectedAndTransactionFailed_IsFailedWithTheBankReason()
     {
         // Arrange: the batch of 24-dic-2026, «Error al procesar» with its only transaction «Rechazado» and no fee.
-        UsePayout("REJECTED", new WompiPayoutTransactionState { Id = "trx-1", Status = "FAILED", AmountInCents = 20_833L, FailureReason = new WompiPayoutFailureReason("C01", "La cuenta no existe o está inactiva") });
+        UsePayout("REJECTED", new WompiPayoutTransactionState { Id = "trx-1", Status = "FAILED", AmountInCents = 20_833L, FailureReason = new WompiPayoutFailureReason("C01", "El número de identificación no coincide con el de la cuenta indicada") });
 
         // Act
         var state = await Provider().GetPayoutStateAsync(PayoutsCredentials(), "batch-1", "COP", CancellationToken.None);
 
         // Assert
-        Assert.Equal((PayoutStatus.Failed, "C01 La cuenta no existe o está inactiva", true), (state.Status, state.FailureReason, state.Charges is null));
+        Assert.Equal((PayoutStatus.Failed, "El número de identificación no coincide con el de la cuenta indicada", true), (state.Status, state.FailureReason, state.Charges is null));
     }
 
     [Fact]

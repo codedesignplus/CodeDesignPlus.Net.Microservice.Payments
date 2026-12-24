@@ -167,20 +167,22 @@ public class WompiClientTest
     }
 
     [Fact]
-    public async Task GetPayoutTransactionsAsync_FailureReasonAsObject_ReadsItsCodeAndMessage()
+    public async Task GetPayoutTransactionsAsync_FailureReasonAsObject_KeepsWompiMessageAsItIs()
     {
         // Arrange: production answers the reason as an object, not as the string of the OpenAPI (24-dic-2026).
-        handler.Answer = """{"data":{"pages":1,"records":[{"id":"trx-1","amountInCents":20833,"status":"FAILED","fee":null,"reference":"ref-1","failureReason":{"code":"C01","message":"La cuenta no existe o está inactiva"}}]}}""";
+        handler.Answer = """{"data":{"pages":1,"records":[{"id":"trx-1","amountInCents":20833,"status":"FAILED","fee":null,"reference":"ref-1","failureReason":{"code":"C01","message":"El número de identificación no coincide con el de la cuenta indicada"}}]}}""";
 
         // Act
         var transaction = Assert.Single(await Client().GetPayoutTransactionsAsync(PayoutsCredentials(), "batch-1", CancellationToken.None));
 
         // Assert
-        Assert.Equal(("FAILED", "C01 La cuenta no existe o está inactiva"), (transaction.Status, transaction.FailureReason?.Text));
+        Assert.Equal(("FAILED", "C01", "El número de identificación no coincide con el de la cuenta indicada"), (transaction.Status, transaction.FailureReason?.Code, transaction.FailureReason?.Text));
     }
 
     [Theory]
-    [InlineData("""{"code":"MOL-5021","description":"El monto es menor al mínimo"}""", "MOL-5021 El monto es menor al mínimo")]
+    [InlineData("""{"code":"MOL-5021","description":"El monto es menor al mínimo"}""", "El monto es menor al mínimo")]
+    [InlineData("""{"code":"R04"}""", "R04")]
+    [InlineData("""{"other":"x"}""", """{"other":"x"}""")]
     [InlineData("\"Cuenta inactiva\"", "Cuenta inactiva")]
     [InlineData("null", null)]
     [InlineData("[\"R1\"]", "[\"R1\"]")]

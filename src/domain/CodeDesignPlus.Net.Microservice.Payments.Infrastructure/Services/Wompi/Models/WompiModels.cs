@@ -745,9 +745,14 @@ public sealed class WompiPaymentMethodExtra
 public sealed record WompiPayoutFailureReason(string? Code, string? Message)
 {
     /// <summary>
-    /// The code and the message in one line, or null when neither says anything.
+    /// What is kept as the reason of the failed payout and shown to the tenant: the message as Wompi wrote it, or the code
+    /// when there is no message; null when neither says anything.
     /// </summary>
-    public string? Text => string.Join(" ", new[] { Code, Message }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim())) is { Length: > 0 } text ? text : null;
+    /// <remarks>
+    /// The message is what the administrator reads («El número de identificación no coincide con el de la cuenta indicada»,
+    /// 24-dic-2026); a code in front of it says nothing to them.
+    /// </remarks>
+    public string? Text => !string.IsNullOrWhiteSpace(Message) ? Message.Trim() : string.IsNullOrWhiteSpace(Code) ? null : Code.Trim();
 }
 
 /// <summary>
@@ -768,10 +773,27 @@ public sealed class WompiPayoutFailureReasonConverter : JsonConverter<WompiPayou
         {
             Newtonsoft.Json.Linq.JTokenType.Null or Newtonsoft.Json.Linq.JTokenType.Undefined => null,
             Newtonsoft.Json.Linq.JTokenType.String => string.IsNullOrWhiteSpace((string?)token) ? null : new WompiPayoutFailureReason(null, (string?)token),
-            Newtonsoft.Json.Linq.JTokenType.Object => new WompiPayoutFailureReason(token.Value<string>("code"), token.Value<string>("message") ?? token.Value<string>("description")),
+            Newtonsoft.Json.Linq.JTokenType.Object => ReadObject((Newtonsoft.Json.Linq.JObject)token),
             _ => new WompiPayoutFailureReason(null, token.ToString(Formatting.None))
         };
     }
+
+    // The payouts events say «message», BRE-B says «description»; an object with neither keeps its JSON so the reason is
+    // not lost.
+    private static WompiPayoutFailureReason ReadObject(Newtonsoft.Json.Linq.JObject reason)
+    {
+        var code = Scalar(reason["code"]);
+        var message = Scalar(reason["message"]) ?? Scalar(reason["description"]) ?? Scalar(reason["detail"]) ?? Scalar(reason["reason"]);
+
+        if (code is null && message is null)
+        {
+            return new WompiPayoutFailureReason(null, reason.ToString(Formatting.None));
+        }
+
+        return new WompiPayoutFailureReason(code, message);
+    }
+
+    private static string? Scalar(Newtonsoft.Json.Linq.JToken? token) => token is Newtonsoft.Json.Linq.JValue { Value: not null } value && value.ToString(System.Globalization.CultureInfo.InvariantCulture) is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
 
     /// <inheritdoc/>
     public override void WriteJson(JsonWriter writer, WompiPayoutFailureReason? value, Newtonsoft.Json.JsonSerializer serializer)
