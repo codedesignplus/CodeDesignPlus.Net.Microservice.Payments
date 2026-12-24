@@ -136,6 +136,25 @@ public class PayoutQuoterTest
         Assert.Equal(PayoutRejection.PayoutsNotConnected, quote.Rejection);
     }
 
+    [Theory]
+    [InlineData("397")]
+    [InlineData("398")]
+    public async Task QuoteAsync_PayoutsKeysTheGatewayRefuses_IsRejectedAsNotConnectedSayingWhy(string code)
+    {
+        // Arrange: a sandbox collection account with the payouts keys of production (24-dic-2026, a 500 on the quote).
+        var error = code == Errors.PayoutsCredentialsAreFromOtherEnvironment.Code ? Errors.PayoutsCredentialsAreFromOtherEnvironment : Errors.PayoutsCredentialsWereRejected;
+
+        gateway
+            .Setup(x => x.GetSourceAccountsAsync(It.IsAny<MerchantAccountEnvironment>(), It.IsAny<CredentialValues>(), "COP", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CodeDesignPlus.Net.Exceptions.CodeDesignPlusException(CodeDesignPlus.Net.Exceptions.Layer.Application, error.Code, "refused"));
+
+        // Act
+        var quote = await Quoter().QuoteAsync(TestData.Tenant, Amount, null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal((PayoutRejection.PayoutsNotConnected, code), (quote.Rejection, quote.Error?.Code));
+    }
+
     private Guid UseBeneficiary(string bankCode)
     {
         var beneficiaryId = Guid.NewGuid();

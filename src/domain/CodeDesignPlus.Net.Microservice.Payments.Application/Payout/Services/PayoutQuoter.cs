@@ -187,7 +187,19 @@ public sealed class PayoutQuoter(IPayoutConnections connections, IBeneficiaryRep
         var transactionTax = entry.EstimateTransactionTax(debited);
         var total = Money.FromLong(debited.Amount + transactionTax.Amount, amount.Currency);
 
-        var sources = await connection.Gateway.GetSourceAccountsAsync(connection.Credentials.Environment, connection.Credentials.Values, amount.Currency, cancellationToken);
+        IReadOnlyList<Common.Providers.PayoutSourceAccountOption> sources;
+
+        // Keys the gateway refuses, or keys of the other environment than the collection account, do not pay: that is a
+        // rejection the caller shows and acts on (connect them again), not a failure of the quote (Kappali pendings/660).
+        try
+        {
+            sources = await connection.Gateway.GetSourceAccountsAsync(connection.Credentials.Environment, connection.Credentials.Values, amount.Currency, cancellationToken);
+        }
+        catch (CodeDesignPlusException exception) when (CredentialsErrorOf(exception) is { } credentialsError)
+        {
+            return PayoutQuote.Rejected(amount, PayoutRejection.PayoutsNotConnected, credentialsError, provider);
+        }
+
         var balance = sources.FirstOrDefault(x => x.Id == connection.Credentials.PayoutsSourceAccountId)?.Balance;
         var daily = await connection.Gateway.GetDailyAvailableAsync(connection.Credentials, amount.Currency, cancellationToken);
 
@@ -199,5 +211,20 @@ public sealed class PayoutQuoter(IPayoutConnections connections, IBeneficiaryRep
         };
 
         return new PayoutQuote(provider, amount, fee.Fee, fee.Tax, transactionTax, total, balance, daily, rejection, error);
+    }
+
+    private static Error? CredentialsErrorOf(CodeDesignPlusException exception)
+    {
+        if (exception.Code == Errors.PayoutsCredentialsAreFromOtherEnvironment.Code)
+        {
+            return Errors.PayoutsCredentialsAreFromOtherEnvironment;
+        }
+
+        if (exception.Code == Errors.PayoutsCredentialsWereRejected.Code)
+        {
+            return Errors.PayoutsCredentialsWereRejected;
+        }
+
+        return null;
     }
 }
