@@ -21,7 +21,7 @@ public class SavedCardOwnershipTest
 
     public SavedCardOwnershipTest()
     {
-        card = SavedCardAggregate.Create(Guid.NewGuid(), owner, "payu-token-123", "409744******0004", "VISA", "Ana Pérez", "2027/03", "0004", owner);
+        card = SavedCardAggregate.Create(Guid.NewGuid(), owner, "gateway-token-123", "409744******0004", "VISA", "Ana Pérez", "2027/03", "0004", owner);
         repository.Setup(x => x.FindAsync<SavedCardAggregate>(card.Id, It.IsAny<CancellationToken>())).ReturnsAsync(card);
     }
 

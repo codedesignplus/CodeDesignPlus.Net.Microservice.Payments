@@ -178,7 +178,7 @@ public class ExpireStalePaymentsCommandHandlerTest
     /// <summary>Un cobro de facturacion, que es el que le importa a esta fase.</summary>
     /// <remarks>
     /// Nace en <c>Initiated</c>, que es el unico estado en curso que hoy se puede alcanzar: nada escribe
-    /// <c>Pending</c> todavia. El barrido lo incluye igual porque el enum lo tiene y PayU lo reporta; el dia
+    /// <c>Pending</c> todavia. El barrido lo incluye igual porque el enum lo tiene y una pasarela puede reportarlo; el dia
     /// que llegue, ya estara cubierto.
     /// </remarks>
     private static PaymentAggregate Payment()

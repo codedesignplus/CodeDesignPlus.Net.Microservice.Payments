@@ -148,7 +148,7 @@ public class UpdateStatusCommandHandlerTest
     [Fact]
     public async Task UnaSesionCaducadaSeAceptaYNoRevienta()
     {
-        // PayU manda `state_pol=5` cuando la sesion expira, que es justo lo que hace una transaccion PSE que
+        // La pasarela avisa que la sesion expiro, que es justo lo que pasa con una transaccion PSE que
         // el comprador no termina. El adaptador ya lo traducia a Expired y el agregado lo rechazaba: el aviso
         // reventaba, se iba a la cola de errores y el cobro se quedaba en vuelo para siempre. La pasarela nos
         // contaba el desenlace y lo tirabamos.

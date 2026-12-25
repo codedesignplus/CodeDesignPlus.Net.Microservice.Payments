@@ -7,7 +7,7 @@ public class SavedCardAggregate(Guid id) : AggregateRootBase(id)
     /// </summary>
     public Guid UserId { get; private set; }
     /// <summary>
-    /// PayU tokenization token (safe to store, not PCI-sensitive).
+    /// Token issued by the payment gateway when the card is tokenized (safe to store, not PCI-sensitive).
     /// </summary>
     public string Token { get; private set; } = null!;
     /// <summary>
