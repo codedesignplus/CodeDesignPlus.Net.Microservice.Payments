@@ -28,4 +28,14 @@ public interface IMerchantAccountRepository : IRepositoryBase
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>True when at least one account of the country uses the gateway.</returns>
     Task<bool> AnyConnectedToAsync(string gateway, string country, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A page of accounts, in a stable order, for the copies of other microservices.
+    /// </summary>
+    /// <param name="tenant">The tenant to read, or null for all of them.</param>
+    /// <param name="page">The page, starting at 1.</param>
+    /// <param name="pageSize">How many accounts per page.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts of the page, whatever their state.</returns>
+    Task<List<MerchantAccountAggregate>> GetSnapshotPageAsync(Guid? tenant, int page, int pageSize, CancellationToken cancellationToken);
 }

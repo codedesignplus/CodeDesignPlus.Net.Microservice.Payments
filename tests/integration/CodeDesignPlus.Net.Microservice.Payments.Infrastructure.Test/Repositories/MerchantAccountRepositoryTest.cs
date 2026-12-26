@@ -61,6 +61,40 @@ public class MerchantAccountRepositoryTest
         Assert.Single(results, written => written);
     }
 
+    /// <summary>
+    /// A copy of another microservice asks for the accounts at start-up: it gets each one once, with whether its payouts are
+    /// connected (Kappali pendings/340).
+    /// </summary>
+    [Fact]
+    public async Task GetSnapshotPageAsync_SeveralPages_BringsEveryAccountOnceWithItsPayouts()
+    {
+        // Arrange
+        var paying = Connected(Guid.NewGuid());
+        paying.ConnectPayouts(new PayoutsConnection(StoredCredentials.Create(null, new Dictionary<string, string> { ["payoutsApiKey"] = "vault:v1:api" }, new Dictionary<string, string> { ["payoutsApiKey"] = "4444" }), new PayoutsSourceAccount("WOMPI_ACCOUNT", "WOMPI", null, null)), Guid.NewGuid());
+        var rejected = Connected(Guid.NewGuid());
+        rejected.ConnectPayouts(new PayoutsConnection(paying.PayoutsCredentials!, paying.PayoutsSourceAccount!), Guid.NewGuid());
+        rejected.RegisterRejection("120", 1);
+        var pending = MerchantAccountAggregate.CreatePending(Guid.NewGuid(), "CO", Guid.NewGuid());
+        MerchantAccountAggregate[] accounts = [paying, Connected(Guid.NewGuid()), rejected, pending];
+
+        foreach (var account in accounts)
+        {
+            await repository.UpdateWithRetryAsync(() => Task.FromResult(account), _ => true, CancellationToken.None);
+        }
+
+        // Act
+        var first = await repository.GetSnapshotPageAsync(null, 1, 3, CancellationToken.None);
+        var second = await repository.GetSnapshotPageAsync(null, 2, 3, CancellationToken.None);
+        var single = await repository.GetSnapshotPageAsync(paying.Tenant, 1, 3, CancellationToken.None);
+
+        // Assert
+        var snapshots = first.Concat(second).Select(account => account.TakeSnapshot()).ToDictionary(snapshot => snapshot.Tenant);
+        Assert.Equal((3, 1, 4), (first.Count, second.Count, snapshots.Count));
+        Assert.Equal((true, false, true, false), (snapshots[accounts[0].Tenant].PayoutsConnected, snapshots[accounts[1].Tenant].PayoutsConnected, snapshots[rejected.Tenant].PayoutsConnected, snapshots[pending.Tenant].PayoutsConnected));
+        Assert.Equal((MerchantAccountStatus.Active, MerchantAccountStatus.Invalid, "Wompi", null), (snapshots[paying.Tenant].Status, snapshots[rejected.Tenant].Status, snapshots[paying.Tenant].Provider, snapshots[pending.Tenant].Provider));
+        Assert.Equal(paying.Id, Assert.Single(single).Id);
+    }
+
     [Fact]
     public async Task GetByTenantAsync_ConnectedAccount_ReadsBackItsConnection()
     {

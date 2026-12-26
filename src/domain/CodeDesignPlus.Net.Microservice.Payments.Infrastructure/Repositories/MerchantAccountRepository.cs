@@ -29,4 +29,17 @@ public class MerchantAccountRepository(IServiceProvider serviceProvider, IOption
 
         return await GetCollection<MerchantAccountAggregate>().Find(filter).Limit(1).AnyAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public Task<List<MerchantAccountAggregate>> GetSnapshotPageAsync(Guid? tenant, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filter = tenant is { } id ? Builders<MerchantAccountAggregate>.Filter.Eq(x => x.Tenant, id) : Builders<MerchantAccountAggregate>.Filter.Empty;
+
+        return GetCollection<MerchantAccountAggregate>()
+            .Find(filter)
+            .SortBy(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Limit(pageSize)
+            .ToListAsync(cancellationToken);
+    }
 }

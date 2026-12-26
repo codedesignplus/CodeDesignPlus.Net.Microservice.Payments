@@ -381,6 +381,12 @@ public class MerchantAccountAggregate(Guid id) : AggregateRootBase(id), IVersion
         AddEvent(MerchantAccountPayoutsDisconnectedDomainEvent.Create(Id, Tenant));
     }
 
+    /// <summary>
+    /// Describes the account as it is now, for the copy that asks for it. It does not change it.
+    /// </summary>
+    /// <returns>The snapshot, without credentials.</returns>
+    public MerchantAccountSnapshotDomainEvent TakeSnapshot() => new(Id, Tenant, Provider, Status, PayoutsCredentials is not null && PayoutsSourceAccount is not null);
+
     private void Apply(MerchantConnection connection, Guid updatedBy)
     {
         DomainGuard.IsNull(connection.Credentials, Errors.MerchantSecretsAreRequired);
